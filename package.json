@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build:blood": "cd blood && blood build portfolio.root -o ../public/portfolio.wasm --emit cdylib --target wasm32-unknown-unknown --opt z",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"

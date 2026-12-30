@@ -1,0 +1,779 @@
+namespace portfolio
+
+/// Smart Tab autocomplete: completes command names, theme/project/man/sudo args, or VFS paths.
+pub fn autocomplete_shell(cwd: str, input: str, is_root: bool) -> Vec<str> {
+    let raw = input.clone()
+    let has_space = raw.contains(" ")
+    if !has_space {
+        let typed = to_ascii_lower(raw.trim())
+        let matches: Vec<str> = []
+        if typed.len() == 0 {
+            return matches
+        }
+        let cmds = terminal_commands()
+        for i in 0..cmds.len() {
+            let cmd = cmds[i]
+            if cmd.starts_with(typed) {
+                matches.push(cmd.clone())
+            }
+        }
+        return matches
+    }
+
+    // Split off the last token to complete.
+    let last_space: u64 = 0
+    for i in 0..raw.len() {
+        if raw.byte(i) == ' ' { last_space = i }
+    }
+    let head = raw[0..(last_space + 1)].clone()
+    let token = raw[(last_space + 1)..raw.len()].clone()
+    let token_low = to_ascii_lower(token)
+
+    let parts = split_ws(raw[0..last_space])
+    let verb = if parts.len() > 0 { to_ascii_lower(parts[0]) } else { "" }
+    let sub_verb = if verb == "sudo" && parts.len() > 1 { to_ascii_lower(parts[1]) } else { verb }
+
+    let candidates: Vec<str> = []
+    if verb == "theme" && parts.len() == 1 {
+        let themes: Vec<str> = ["light", "dark", "peter", "miles", "noir", "2099", "kali"]
+        for i in 0..themes.len() {
+            if themes[i].starts_with(token_low) {
+                candidates.push("$head${themes[i]}")
+            }
+        }
+        return candidates
+    }
+    if verb == "project" && parts.len() == 1 {
+        let projs: Vec<str> = ["wireless", "aegisguard", "intelscope", "writeblog"]
+        for i in 0..projs.len() {
+            if projs[i].starts_with(token_low) {
+                candidates.push("$head${projs[i]}")
+            }
+        }
+        return candidates
+    }
+    if verb == "man" && parts.len() == 1 {
+        let pages: Vec<str> = ["ls", "cd", "cat", "pwd", "grep", "sudo", "tree", "blood"]
+        for i in 0..pages.len() {
+            if pages[i].starts_with(token_low) {
+                candidates.push("$head${pages[i]}")
+            }
+        }
+        return candidates
+    }
+    if verb == "sudo" && parts.len() == 1 {
+        let subs: Vec<str> = ["su", "-i", "ls", "cat", "head", "tail", "grep", "tree", "find", "wc", "file"]
+        for i in 0..subs.len() {
+            if subs[i].starts_with(token_low) {
+                candidates.push("$head${subs[i]}")
+            }
+        }
+        return candidates
+    }
+
+    let is_path_cmd = match sub_verb {
+        "ls" | "ll" | "cd" | "cat" | "head" | "tail" | "grep" | "tree" | "find" | "wc" | "file" => true,
+        _ => false,
+    }
+    if !is_path_cmd {
+        return candidates
+    }
+
+    let paths = vfs_complete(cwd, token, is_root)
+    let out: Vec<str> = []
+    for i in 0..paths.len() {
+        out.push("$head${paths[i]}")
+    }
+    out
+}
+
+/// Backward-compatible command-only prefix autocomplete.
+pub fn autocomplete(prefix: str) -> Vec<str> {
+    autocomplete_shell("/home/nishchal", prefix, false)
+}
+
+pub fn autocomplete_json(prefix: str) -> str {
+    let matches = autocomplete(prefix)
+    let buf = std.bytes.Bytes.new()
+    push_json_str_array(mut buf, matches.view_of())
+    buf.to_str() catch { std.Malformed { .. } => "[]" }
+}
+
+pub fn autocomplete_shell_json(cwd: str, input: str, is_root: bool) -> str {
+    let matches = autocomplete_shell(cwd, input, is_root)
+    let buf = std.bytes.Bytes.new()
+    push_json_str_array(mut buf, matches.view_of())
+    buf.to_str() catch { std.Malformed { .. } => "[]" }
+}
+
+pub fn is_valid_theme(name: str) -> bool {
+    match name {
+        "light" | "dark" | "peter" | "miles" | "noir" | "2099" | "kali" => true,
+        _ => false,
+    }
+}
+
+pub fn theme_response(name: str) -> str {
+    match name {
+        "light" => "Day Mode Activated.\nTheme updated successfully.",
+        "dark" => "Night Mode Activated.\nTheme updated successfully.",
+        "peter" => "Dimension Shift Successful.\nPeter Universe Connected.",
+        "miles" => "Dimension Shift Successful.\nEarth-1610 Connected.",
+        "noir" => "Dimension Shift Successful.\nNoir Universe Connected.",
+        "2099" => "Dimension Shift Successful.\nNueva York Connected.",
+        "kali" => "Kali Environment Loaded.\nHappy Hacking.",
+        _ => "Theme not found.\nType: themes\nto view available themes.",
+    }
+}
+
+pub fn man_page(cmd: str) -> str {
+    match cmd {
+        "ls" => "LS(1)\nNAME\n  ls - list directory contents\nSYNOPSIS\n  ls [-a] [-l] [-la] [PATH...]\nDESCRIPTION\n  Lists files in the current directory or PATH. Use -a to reveal\n  hidden dotfiles (.bashrc, .env, .secrets/) and -l for long format.",
+        "cd" => "CD(1)\nNAME\n  cd - change the working directory\nSYNOPSIS\n  cd [DIR | ~ | / | .. | -]\nDESCRIPTION\n  Changes cwd in the Earth-26 virtual filesystem. Use `cd -` to\n  return to the previous directory.",
+        "cat" => "CAT(1)\nNAME\n  cat - concatenate files and print on standard output\nSYNOPSIS\n  cat FILE...\nDESCRIPTION\n  Reads files from the virtual filesystem. Supports piping to grep:\n  cat /var/log/auth.log | grep FAILED",
+        "pwd" => "PWD(1)\nNAME\n  pwd - print name of current/working directory\nSYNOPSIS\n  pwd",
+        "grep" => "GREP(1)\nNAME\n  grep - print lines that match patterns\nSYNOPSIS\n  grep [-i] PATTERN FILE\n  COMMAND | grep [-i] PATTERN",
+        "sudo" => "SUDO(8)\nNAME\n  sudo - execute a command as another user\nSYNOPSIS\n  sudo su | sudo -i | sudo COMMAND\nDESCRIPTION\n  Escalates to sandboxed Earth-26 root (unlocks /root/flag.txt).\n  Type `exit` to drop root privileges.",
+        "tree" => "TREE(1)\nNAME\n  tree - list contents of directories in a tree-like format\nSYNOPSIS\n  tree [DIR]",
+        "blood" => "BLOOD(1)\nNAME\n  blood - inspect the Blood v0.0.28 WASM runtime powering this shell\nSYNOPSIS\n  blood",
+        "" => "What manual page do you want?\nFor example, try 'man ls' or 'man sudo'.",
+        _ => "No manual entry for $cmd",
+    }
+}
+
+pub fn expand_env(text: str, cwd: str, is_root: bool) -> str {
+    let user = if is_root { "root" } else { "nishchal" }
+    let home = if is_root { "/root" } else { "/home/nishchal" }
+    let s = text.replace("$$HOME", home)
+    let s = s.replace("$$USER", user)
+    let s = s.replace("$$PWD", cwd)
+    let s = s.replace("$$SHELL", "/bin/bash")
+    let s = s.replace("$$HOSTNAME", "canon-breaker")
+    let s = s.replace("$$BLOOD_VERSION", "0.0.28")
+    let s = s.replace("$$PATH", "/usr/local/bin:/usr/bin:/bin")
+    let s = s.replace("$$UNIVERSE", "Earth-26")
+    s
+}
+
+/// Parse an unsigned integer for `head -n N` / `tail -n N`.
+pub fn parse_count(s: str) -> u64 {
+    let val: u64 = 0
+    if s.len() == 0 { return 10 }
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b < '0' || b > '9' { return 10 }
+        val = val * 10 + (b - '0').to_u64()
+    }
+    if val == 0 { 10 } else { val }
+}
+
+pub fn slice_lines_head(text: str, n: u64) -> str {
+    let lines = text.lines()
+    let end = if n < lines.len() { n } else { lines.len() }
+    let out = std.bytes.Bytes.new()
+    for i in 0..end {
+        if i > 0 { out.push_byte('\n') }
+        out.push_str(lines[i])
+    }
+    out.to_str() catch { std.Malformed { .. } => "" }
+}
+
+pub fn slice_lines_tail(text: str, n: u64) -> str {
+    let lines = text.lines()
+    let total = lines.len()
+    let start = if n < total { total - n } else { 0u64 }
+    let out = std.bytes.Bytes.new()
+    for i in start..total {
+        if i > start { out.push_byte('\n') }
+        out.push_str(lines[i])
+    }
+    out.to_str() catch { std.Malformed { .. } => "" }
+}
+
+pub fn vfs_find_all(cwd: str, target_raw: str, is_root: bool) -> str {
+    let entries = vfs_entries()
+    let root = if target_raw.len() == 0 { cwd.clone() } else { resolve_path(cwd, target_raw, is_root) }
+    let r_opt = find_entry(entries.view_of(), root)
+    let .Some(rnode) = r_opt else {
+        return "find: '$target_raw': No such file or directory"
+    }
+    if rnode.root_only && !is_root {
+        return "find: '$target_raw': Permission denied"
+    }
+    let out = std.bytes.Bytes.new()
+    let count: u64 = 0
+    for i in 0..entries.len() {
+        let e = entries[i]
+        if e.root_only && !is_root { continue }
+        let matches = e.path == root || root == "/" || e.path.starts_with("$root/")
+        if !matches { continue }
+        if count > 0 { out.push_byte('\n') }
+        out.push_str(e.path)
+        count += 1
+    }
+    out.to_str() catch { std.Malformed { .. } => "" }
+}
+
+pub fn build_shell_json(
+    action: str,
+    command: str,
+    output: str,
+    value: str,
+    cwd: str,
+    prev_cwd: str,
+    is_root: bool,
+) -> str {
+    let prompt_dir = display_prompt_path(cwd, is_root)
+    let user = if is_root { "root" } else { "nishchal" }
+    let sigil = if is_root { "#" } else { "$" }
+    let prompt = "$user@canon-breaker:$prompt_dir$sigil "
+
+    let buf = std.bytes.Bytes.new()
+    buf.push_str("{\"action\":")
+    push_json_str(mut buf, action)
+    buf.push_str(",\"command\":")
+    push_json_str(mut buf, command)
+    buf.push_str(",\"output\":")
+    push_json_str(mut buf, output)
+    buf.push_str(",\"value\":")
+    push_json_str(mut buf, value)
+    buf.push_str(",\"cwd\":")
+    push_json_str(mut buf, cwd)
+    buf.push_str(",\"prevCwd\":")
+    push_json_str(mut buf, prev_cwd)
+    buf.push_str(",\"isRoot\":")
+    buf.push_str(if is_root { "true" } else { "false" })
+    buf.push_str(",\"prompt\":")
+    push_json_str(mut buf, prompt)
+    buf.push_byte('}')
+    buf.to_str() catch {
+        std.Malformed { .. } => "{\"action\":\"output\",\"command\":\"err\",\"output\":\"utf8 error\",\"value\":\"\",\"cwd\":\"/home/nishchal\",\"prevCwd\":\"/home/nishchal\",\"isRoot\":false,\"prompt\":\"nishchal@canon-breaker:~$ \"}"
+    }
+}
+
+/// Read a single file from VFS with proper bash error messages.
+pub fn vfs_read_file(cmd_name: str, cwd: str, raw_path: str, is_root: bool) -> (bool, str) {
+    let entries = vfs_entries()
+    let abs = resolve_path(cwd, raw_path, is_root)
+    let entry_opt = find_entry(entries.view_of(), abs)
+    let .Some(node) = entry_opt else {
+        return (false, "$cmd_name: $raw_path: No such file or directory")
+    }
+    if node.root_only && !is_root {
+        return (false, "$cmd_name: $raw_path: Permission denied")
+    }
+    if node.kind is .Dir {
+        return (false, "$cmd_name: $raw_path: Is a directory")
+    }
+    (true, node.content.clone())
+}
+
+/// Split a command string on `&&` outside of empty segments.
+pub fn split_and_chains(raw: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let start: u64 = 0
+    let i: u64 = 0
+    let n = raw.len()
+    while i < n {
+        if i + 1 < n && raw.byte(i) == '&' && raw.byte(i + 1) == '&' {
+            let seg = raw[start..i].trim()
+            if seg.len() > 0 {
+                out.push(seg.clone())
+            }
+            i += 2
+            start = i
+        } else {
+            i += 1
+        }
+    }
+    let tail = raw[start..n].trim()
+    if tail.len() > 0 {
+        out.push(tail.clone())
+    }
+    out
+}
+
+/// Execute a single shell command (no `&&`). Returns `(action, cmd, output, value, next_cwd, next_prev, next_root, ok)`.
+pub fn exec_single_shell(
+    raw_cmd: str,
+    cwd: str,
+    prev_cwd: str,
+    is_root: bool,
+    seed: u64,
+) -> (str, str, str, str, str, str, bool, bool) {
+    let trimmed = raw_cmd.trim()
+    if trimmed.len() == 0 {
+        return ("empty", "", "", "", cwd.clone(), prev_cwd.clone(), is_root, true)
+    }
+
+    // Handle optional single pipe: `<left> | grep [-i] <pattern>`
+    let left_cmd = trimmed.clone()
+    let has_grep_pipe = false
+    let pipe_pattern = ""
+    let pipe_icase = false
+    let pipe_error = ""
+
+    let pipe_idx_opt: Option<u64> = .None
+    for i in 0..trimmed.len() {
+        if trimmed.byte(i) == '|' {
+            pipe_idx_opt = .Some(i)
+            break
+        }
+    }
+    if pipe_idx_opt is .Some(pidx) {
+        left_cmd = trimmed[0..pidx].trim().clone()
+        let right = trimmed[(pidx + 1)..trimmed.len()].trim()
+        let rparts = split_ws(right)
+        if rparts.len() == 0 {
+            pipe_error = "bash: syntax error near unexpected token '|'"
+        } else if rparts[0] == "grep" {
+            has_grep_pipe = true
+            let pi: u64 = 1
+            if pi < rparts.len() && rparts[pi] == "-i" {
+                pipe_icase = true
+                pi += 1
+            }
+            if pi < rparts.len() {
+                pipe_pattern = rparts[pi].clone()
+            } else {
+                pipe_error = "usage: grep [-i] PATTERN FILE\n   or: cat FILE | grep [-i] PATTERN"
+            }
+        } else {
+            pipe_error = "bash: ${rparts[0]}: unsupported pipe command (supported: grep [-i] PATTERN)"
+        }
+    }
+
+    let parts = split_ws(left_cmd)
+    if parts.len() == 0 {
+        return ("empty", "", "", "", cwd.clone(), prev_cwd.clone(), is_root, true)
+    }
+
+    let raw_verb = to_ascii_lower(parts[0])
+    let arg_start: u64 = 1
+    let temp_root = is_root
+
+    // Handle `sudo` prefix cleanly
+    if raw_verb == "sudo" {
+        if parts.len() == 1 {
+            return ("output", "sudo", "usage: sudo su | sudo -i | sudo <command>", "", cwd.clone(), prev_cwd.clone(), is_root, false)
+        }
+        let sub = to_ascii_lower(parts[1])
+        if sub == "su" || sub == "-i" || sub == "-s" {
+            let new_root = true
+            let msg = "[sudo] password for nishchal: **********\nroot@canon-breaker: sandboxed Earth-26 root session active.\nTry: ls /root && cat /root/flag.txt\nType 'exit' to drop root privileges."
+            return ("sudo_su", "sudo", msg, "", cwd.clone(), prev_cwd.clone(), new_root, true)
+        }
+        if sub == "make" && parts.len() > 2 && to_ascii_lower(parts[2]) == "coffee" {
+            return ("output", "coffee", coffee_text(4), "", cwd.clone(), prev_cwd.clone(), is_root, true)
+        }
+        if sub == "cd" {
+            return ("output", "sudo", "sudo: cd: command not found\n('cd' is a shell builtin — use 'sudo su' first.)", "", cwd.clone(), prev_cwd.clone(), is_root, false)
+        }
+        temp_root = true
+        raw_verb = sub
+        arg_start = 2
+    }
+
+    let arg0 = if arg_start < parts.len() { parts[arg_start].clone() } else { "" }
+    let arg0_low = to_ascii_lower(arg0)
+
+    // Shorthand aliases matching ~/.bashrc & original portfolio
+    let cmd = match raw_verb {
+        "s" => "skills",
+        "p" => "projects",
+        "c" => "contact",
+        _ => raw_verb.clone(),
+    }
+
+    let action = "output"
+    let output = ""
+    let value = ""
+    let next_cwd = cwd.clone()
+    let next_prev = prev_cwd.clone()
+    let next_root = is_root
+    let cmd_ok = true
+
+    match cmd {
+        // ── Bash / POSIX commands ──────────────────────────────────────────────
+        "pwd" => {
+            output = cwd.clone()
+        }
+        "ll" => {
+            let target = if arg_start < parts.len() { parts[arg_start].clone() } else { "" }
+            output = vfs_ls(cwd, target, true, true, temp_root)
+            if output.contains("No such file or directory") || output.contains("Permission denied") {
+                cmd_ok = false
+            }
+        }
+        "ls" => {
+            let show_all = false
+            let long_fmt = false
+            let target = ""
+            for i in arg_start..parts.len() {
+                let p = parts[i]
+                if p.starts_with("-") && p.len() > 1 {
+                    for j in 1..p.len() {
+                        let ch = p.byte(j)
+                        if ch == 'a' { show_all = true }
+                        if ch == 'l' { long_fmt = true }
+                    }
+                } else {
+                    target = p.clone()
+                }
+            }
+            output = vfs_ls(cwd, target, show_all, long_fmt, temp_root)
+            if output.contains("No such file or directory") || output.contains("Permission denied") {
+                cmd_ok = false
+            }
+        }
+        "cd" => {
+            let target_raw = if arg_start < parts.len() { parts[arg_start].clone() } else { "~" }
+            if target_raw == "-" {
+                next_cwd = prev_cwd.clone()
+                next_prev = cwd.clone()
+                output = next_cwd.clone()
+            } else {
+                let resolved = resolve_path(cwd, target_raw, temp_root)
+                let entries = vfs_entries()
+                let entry_opt = find_entry(entries.view_of(), resolved)
+                match entry_opt {
+                    .None => {
+                        output = "bash: cd: $target_raw: No such file or directory"
+                        cmd_ok = false
+                    }
+                    .Some(node) => {
+                        if node.root_only && !temp_root {
+                            output = "bash: cd: $target_raw: Permission denied"
+                            cmd_ok = false
+                        } else if node.kind is .File {
+                            output = "bash: cd: $target_raw: Not a directory"
+                            cmd_ok = false
+                        } else {
+                            next_prev = cwd.clone()
+                            next_cwd = resolved
+                        }
+                    }
+                }
+            }
+        }
+        "cat" => {
+            if arg_start >= parts.len() {
+                output = "cat: missing file operand\nTry: cat README.md"
+                cmd_ok = false
+            } else {
+                let out = std.bytes.Bytes.new()
+                for i in arg_start..parts.len() {
+                    if i > arg_start { out.push_byte('\n') }
+                    let (ok, txt) = vfs_read_file("cat", cwd, parts[i], temp_root)
+                    if !ok { cmd_ok = false }
+                    out.push_str(txt)
+                }
+                output = out.to_str() catch { std.Malformed { .. } => "" }
+            }
+        }
+        "head" | "tail" => {
+            let n: u64 = 10
+            let idx = arg_start
+            if idx + 1 < parts.len() && parts[idx] == "-n" {
+                n = parse_count(parts[idx + 1])
+                idx += 2
+            }
+            if idx >= parts.len() {
+                output = "$cmd: missing file operand"
+                cmd_ok = false
+            } else {
+                let (ok, txt) = vfs_read_file(cmd, cwd, parts[idx], temp_root)
+                cmd_ok = ok
+                output = if ok {
+                    if cmd == "head" { slice_lines_head(txt, n) } else { slice_lines_tail(txt, n) }
+                } else {
+                    txt
+                }
+            }
+        }
+        "grep" => {
+            let icase = false
+            let idx = arg_start
+            if idx < parts.len() && parts[idx] == "-i" {
+                icase = true
+                idx += 1
+            }
+            if idx + 1 >= parts.len() {
+                output = "usage: grep [-i] PATTERN FILE\n   or: cat FILE | grep [-i] PATTERN"
+                cmd_ok = false
+            } else {
+                let pat = parts[idx]
+                let (ok, txt) = vfs_read_file("grep", cwd, parts[idx + 1], temp_root)
+                cmd_ok = ok
+                output = if ok { grep_lines(txt, pat, icase) } else { txt }
+            }
+        }
+        "tree" => {
+            let target = if arg_start < parts.len() { parts[arg_start].clone() } else { "" }
+            output = vfs_tree(cwd, target, temp_root)
+            if output.contains("No such file or directory") || output.contains("Permission denied") {
+                cmd_ok = false
+            }
+        }
+        "find" => {
+            let target = if arg_start < parts.len() { parts[arg_start].clone() } else { "" }
+            output = vfs_find_all(cwd, target, temp_root)
+            if output.contains("No such file or directory") || output.contains("Permission denied") {
+                cmd_ok = false
+            }
+        }
+        "wc" => {
+            if arg_start >= parts.len() {
+                output = "wc: missing file operand"
+                cmd_ok = false
+            } else {
+                let (ok, txt) = vfs_read_file("wc", cwd, parts[arg_start], temp_root)
+                cmd_ok = ok
+                if ok {
+                    let (ln, wd, bt) = vfs_wc(txt)
+                    output = "  $ln  $wd  $bt ${parts[arg_start]}"
+                } else {
+                    output = txt
+                }
+            }
+        }
+        "file" => {
+            if arg_start >= parts.len() {
+                output = "Usage: file <path>"
+                cmd_ok = false
+            } else {
+                let entries = vfs_entries()
+                let abs = resolve_path(cwd, parts[arg_start], temp_root)
+                let opt = find_entry(entries.view_of(), abs)
+                match opt {
+                    .None => {
+                        output = "${parts[arg_start]}: cannot open (No such file or directory)"
+                        cmd_ok = false
+                    }
+                    .Some(node) => {
+                        if node.root_only && !temp_root {
+                            output = "${parts[arg_start]}: cannot open (Permission denied)"
+                            cmd_ok = false
+                        } else if node.kind is .Dir {
+                            output = "${parts[arg_start]}: directory"
+                        } else if node.name.ends_with(".md") {
+                            output = "${parts[arg_start]}: Markdown document, UTF-8 text"
+                        } else if node.name.ends_with(".log") {
+                            output = "${parts[arg_start]}: system log, ASCII text"
+                        } else {
+                            output = "${parts[arg_start]}: UTF-8 Unicode text"
+                        }
+                    }
+                }
+            }
+        }
+        "which" => {
+            if arg_start >= parts.len() {
+                output = "usage: which COMMAND"
+                cmd_ok = false
+            } else {
+                let w = to_ascii_lower(parts[arg_start])
+                match w {
+                    "cd" | "pwd" | "echo" | "exit" | "history" | "export" => {
+                        output = "$w: shell builtin"
+                    }
+                    "ls" | "cat" | "grep" | "head" | "tail" | "wc" | "find" | "tree" | "sudo" | "su" | "uname" | "id" | "file" | "man" | "env" | "date" => {
+                        output = "/usr/bin/$w"
+                    }
+                    "blood" => {
+                        output = "/usr/local/bin/blood (wasm32-unknown-unknown)"
+                    }
+                    _ => {
+                        output = "which: no $w in (/usr/local/bin:/usr/bin:/bin)"
+                        cmd_ok = false
+                    }
+                }
+            }
+        }
+        "echo" => {
+            let out = std.bytes.Bytes.new()
+            for i in arg_start..parts.len() {
+                if i > arg_start { out.push_byte(' ') }
+                out.push_str(expand_env(parts[i], cwd, temp_root))
+            }
+            output = out.to_str() catch { std.Malformed { .. } => "" }
+        }
+        "env" => {
+            let user = if temp_root { "root" } else { "nishchal" }
+            let home = if temp_root { "/root" } else { "/home/nishchal" }
+            output = "USER=$user\nHOME=$home\nPWD=$cwd\nSHELL=/bin/bash\nHOSTNAME=canon-breaker\nTERM=xterm-256color\nPATH=/usr/local/bin:/usr/bin:/bin\nBLOOD_VERSION=0.0.28\nRUNTIME=wasm32-unknown-unknown\nUNIVERSE=Earth-26"
+        }
+        "id" => {
+            output = if temp_root {
+                "uid=0(root) gid=0(root) groups=0(root)"
+            } else {
+                "uid=1000(nishchal) gid=1000(nishchal) groups=1000(nishchal),27(sudo),999(earth26)"
+            }
+        }
+        "uname" => {
+            output = match arg0_low {
+                "-a" => "NISHCHAL_OS canon-breaker 6.12.0-earth26 #1 SMP Blood-WASM v0.0.28 wasm32-unknown-unknown GNU/Linux",
+                "-r" => "6.12.0-earth26",
+                "-m" => "wasm32-unknown-unknown",
+                _ => "NISHCHAL_OS",
+            }
+        }
+        "su" => {
+            if is_root {
+                output = "Already running as root (uid=0)."
+            } else {
+                output = "su: Authentication failure\nHint: try 'sudo su'"
+                cmd_ok = false
+            }
+        }
+        "man" => {
+            output = man_page(arg0_low)
+        }
+        "history" => {
+            action = "history"
+        }
+        "date" => {
+            action = "date"
+        }
+        "exit" => {
+            if is_root {
+                next_root = false
+                if next_cwd.starts_with("/root") {
+                    next_cwd = "/home/nishchal"
+                }
+                output = "logout\nDropped back to nishchal@canon-breaker."
+                action = "exit_root"
+            } else {
+                action = "maskoff"
+            }
+        }
+
+        // ── Original portfolio commands (100% preserved) ───────────────────────
+        "help" => { output = help_text() }
+        "whoami" => {
+            output = if temp_root {
+                "root\nuid=0(root) · sandboxed Earth-26 session"
+            } else {
+                whoami_text()
+            }
+        }
+        "about" => { output = about_text() }
+        "skills" => { output = skills_text() }
+        "projects" => { output = projects_text() }
+        "project" => {
+            action = "project"
+            value = arg0_low.clone()
+            output = project_detail(arg0_low)
+        }
+        "experience" => { output = experience_text() }
+        "certs" => { output = certs_text() }
+        "achievements" => { output = achievements_text() }
+        "journey" => { output = journey_text() }
+        "contact" => {
+            action = "contact"
+            output = contact_text()
+        }
+        "canon" => { output = canon_text() }
+        "lore" => { output = lore_text() }
+        "origin" => { output = origin_text() }
+        "reality" => { output = reality_text() }
+        "watcher" => { output = watcher_text() }
+        "masks" => { output = masks_text() }
+        "nexus" => { output = nexus_text() }
+        "bike" => { output = bike_text() }
+        "coffee" => { output = coffee_text(seed) }
+        "miles" => { output = miles_text() }
+        "peter" => { output = peter_text() }
+        "blood" => { output = blood_info_text() }
+        "glitch" => { action = "glitch" }
+        "hero" => { action = "hero" }
+        "themes" => { output = themes_text() }
+        "theme" => {
+            if is_valid_theme(arg0_low) {
+                action = "theme"
+                value = arg0_low.clone()
+                output = theme_response(arg0_low)
+            } else {
+                output = theme_response(arg0_low)
+                cmd_ok = false
+            }
+        }
+        "clear" => { action = "clear" }
+        "maskoff" => { action = "maskoff" }
+        _ => {
+            output = "bash: $raw_verb: command not found\nType 'help' for available commands."
+            cmd_ok = false
+        }
+    }
+
+    if pipe_error.len() > 0 && action == "output" {
+        output = pipe_error
+        cmd_ok = false
+    } else if has_grep_pipe && action == "output" && cmd_ok {
+        output = grep_lines(output, pipe_pattern, pipe_icase)
+    }
+
+    (action, cmd, output, value, next_cwd, next_prev, next_root, cmd_ok)
+}
+
+/// Execute a full shell command line with VFS state, `&&` chains, `sudo su`, and `| grep`.
+pub fn exec_shell_json(
+    raw_cmd: str,
+    cwd_in: str,
+    prev_cwd_in: str,
+    is_root_in: bool,
+    seed: u64,
+) -> str {
+    let cwd = if cwd_in.len() == 0 { "/home/nishchal" } else { resolve_path("/", cwd_in, is_root_in) }
+    let prev_cwd = if prev_cwd_in.len() == 0 { cwd.clone() } else { resolve_path("/", prev_cwd_in, is_root_in) }
+    let is_root = is_root_in
+
+    let trimmed = raw_cmd.trim()
+    if trimmed.len() == 0 {
+        return build_shell_json("empty", "", "", "", cwd, prev_cwd, is_root)
+    }
+
+    let chains = split_and_chains(trimmed)
+    if chains.len() == 0 {
+        return build_shell_json("empty", "", "", "", cwd, prev_cwd, is_root)
+    }
+    if chains.len() == 1 {
+        let (action, cmd, output, value, next_cwd, next_prev, next_root, _ok) =
+            exec_single_shell(chains[0], cwd, prev_cwd, is_root, seed)
+        return build_shell_json(action, cmd, output, value, next_cwd, next_prev, next_root)
+    }
+
+    let combined = std.bytes.Bytes.new()
+    let last_action = "output"
+    let last_cmd = ""
+    let last_value = ""
+    let cur_cwd = cwd
+    let cur_prev = prev_cwd
+    let cur_root = is_root
+
+    for i in 0..chains.len() {
+        let (action, cmd, output, value, next_cwd, next_prev, next_root, ok) =
+            exec_single_shell(chains[i], cur_cwd, cur_prev, cur_root, seed)
+        cur_cwd = next_cwd
+        cur_prev = next_prev
+        cur_root = next_root
+        last_action = action
+        last_cmd = cmd
+        last_value = value
+        if output.len() > 0 {
+            if combined.len() > 0 { combined.push_byte('\n') }
+            combined.push_str(output)
+        }
+        if !ok || action != "output" && action != "sudo_su" && action != "exit_root" {
+            break
+        }
+    }
+
+    let out_str = combined.to_str() catch { std.Malformed { .. } => "" }
+    build_shell_json(last_action, last_cmd, out_str, last_value, cur_cwd, cur_prev, cur_root)
+}
+
+/// Backward-compatible wrapper used by existing callers/tests.
+pub fn exec_command_json(raw_cmd: str, seed: u64) -> str {
+    exec_shell_json(raw_cmd, "/home/nishchal", "/home/nishchal", false, seed)
+}

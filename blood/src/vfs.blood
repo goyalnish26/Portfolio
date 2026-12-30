@@ -1,0 +1,381 @@
+namespace portfolio
+
+@derive(Copy, Eq)
+pub enum NodeKind {
+    Dir
+    File
+}
+
+pub struct VfsEntry {
+    pub path: str
+    pub name: str
+    pub kind: NodeKind
+    pub perms: str
+    pub owner: str
+    pub mtime: str
+    pub root_only: bool
+    pub content: str
+}
+
+/// Normalize a POSIX path against `cwd` and `home` (`/home/nishchal`).
+/// Handles `~`, `~/...`, leading `/`, `.`, `..`, and duplicate slashes.
+pub fn resolve_path(cwd: str, raw: str, is_root: bool) -> str {
+    let home = if is_root { "/root" } else { "/home/nishchal" }
+    let t = raw.trim()
+    let combined = if t.len() == 0 || t == "~" {
+        home
+    } else if t.starts_with("~/") {
+        "$home${t[1..t.len()]}"
+    } else if t.starts_with("/") {
+        t.clone()
+    } else if cwd == "/" {
+        "/$t"
+    } else {
+        "$cwd/$t"
+    }
+
+    let segs: Vec<str> = []
+    let cur = std.bytes.Bytes.new()
+    for i in 0..combined.len() {
+        let b = combined.byte(i)
+        if b == '/' {
+            if cur.len() > 0 {
+                let s = cur.to_str() catch { std.Malformed { .. } => "" }
+                if s == ".." {
+                    if segs.len() > 0 {
+                        let _ = segs.pop() catch { NotFound => "" }
+                    }
+                } else if s.len() > 0 && s != "." {
+                    segs.push(s)
+                }
+                cur.clear()
+            }
+        } else {
+            cur.push_byte(b)
+        }
+    }
+    if cur.len() > 0 {
+        let s = cur.to_str() catch { std.Malformed { .. } => "" }
+        if s == ".." {
+            if segs.len() > 0 {
+                let _ = segs.pop() catch { NotFound => "" }
+            }
+        } else if s.len() > 0 && s != "." {
+            segs.push(s)
+        }
+    }
+
+    if segs.len() == 0 {
+        return "/"
+    }
+    let out = std.bytes.Bytes.new()
+    for i in 0..segs.len() {
+        out.push_byte('/')
+        out.push_str(segs[i])
+    }
+    out.to_str() catch { std.Malformed { .. } => "/" }
+}
+
+/// Format a path for bash prompt display (`/home/nishchal` -> `~`, `/home/nishchal/projects` -> `~/projects`).
+pub fn display_prompt_path(cwd: str, is_root: bool) -> str {
+    let home = if is_root { "/root" } else { "/home/nishchal" }
+    if cwd == home {
+        "~"
+    } else if cwd.starts_with("$home/") {
+        "~${cwd[home.len()..cwd.len()]}"
+    } else {
+        cwd.clone()
+    }
+}
+
+/// Return parent directory of an absolute normalized path.
+pub fn parent_dir(path: str) -> str {
+    if path == "/" {
+        return "/"
+    }
+    let last_slash: u64 = 0
+    for i in 0..path.len() {
+        if path.byte(i) == '/' {
+            last_slash = i
+        }
+    }
+    if last_slash == 0 {
+        "/"
+    } else {
+        path[0..last_slash].clone()
+    }
+}
+
+pub fn basename(path: str) -> str {
+    if path == "/" {
+        return "/"
+    }
+    let last_slash: u64 = 0
+    for i in 0..path.len() {
+        if path.byte(i) == '/' {
+            last_slash = i
+        }
+    }
+    path[(last_slash + 1)..path.len()].clone()
+}
+
+pub fn vfs_readme() -> str {
+    "NISHCHAL_OS v2.1.0 — Earth-26 Interactive Shell\n===============================================\n\nThis terminal runs inside a freestanding Blood v0.0.28\nWebAssembly module (zero host imports, no GC, no JS logic).\n\nTry exploring:\n  ls -la                 list files including hidden dotfiles\n  cd projects && ls      inspect built projects\n  cat about.txt          read developer lore\n  cat /var/log/auth.log | grep FAILED\n  tree                   view directory structure\n  sudo su                escalate to sandboxed root\n  help                   list all shell & portfolio commands"
+}
+
+pub fn vfs_bashrc() -> str {
+    "# ~/.bashrc — nishchal@canon-breaker\nexport SHELL=/bin/bash\nexport TERM=xterm-256color\nexport BLOOD_VERSION=0.0.28\nexport UNIVERSE=Earth-26\n\nalias s='skills'\nalias p='projects'\nalias c='contact'\nalias ll='ls -la'\n\n# Note: hidden secrets live in ~/.secrets/"
+}
+
+pub fn vfs_env_file() -> str {
+    "# Decoy file — nice recon though\nCANON_MODE=rejected\nBIKE=Honda_CB350_2024\nCOFFEE_LEVEL=73%\nSECRET_HINT=\"check ~/.secrets/ or try sudo su\""
+}
+
+pub fn vfs_history_file() -> str {
+    "nmap -sV --script=vuln target.host\ncat /var/log/auth.log | grep FAILED\npython3 aegisguard.py --mode=detect\n./bandit --level=12\nblood\ntheme miles"
+}
+
+pub fn vfs_auth_log() -> str {
+    "Dec 30 18:19:02 canon-breaker sshd[4120]: Accepted publickey for nishchal from 10.26.0.14 port 51204 ssh2\nDec 30 18:22:11 canon-breaker sshd[4188]: FAILED password for root from 198.51.100.12 port 44102 ssh2\nDec 30 18:22:13 canon-breaker sshd[4189]: FAILED password for admin from 198.51.100.12 port 44105 ssh2\nDec 30 18:22:15 canon-breaker sshd[4190]: FAILED password for guest from 198.51.100.12 port 44108 ssh2\nDec 30 18:22:16 canon-breaker aegisguard[901]: [CRITICAL] SSH Brute Force — 198.51.100.12 banned\nDec 30 18:22:16 canon-breaker aegisguard[901]: [DISPATCH] Discord webhook alert sent"
+}
+
+pub fn vfs_passwd() -> str {
+    "root:x:0:0:root:/root:/bin/bash\nnishchal:x:1000:1000:Nishchal Goyal,SKIT Jaipur:/home/nishchal:/bin/bash\nwatcher:x:1001:1001:Earth-26 Observer:/nonexistent:/usr/sbin/nologin"
+}
+
+pub fn vfs_os_release() -> str {
+    "NAME=\"NISHCHAL_OS\"\nVERSION=\"2.1.0 (Earth-26)\"\nID=nishchal-os\nPRETTY_NAME=\"NISHCHAL_OS v2.1.0 — Blood WASM v0.0.28\"\nHOME_URL=\"https://github.com/goyalnish26/Portfolio\"\nRUNTIME=\"wasm32-unknown-unknown\""
+}
+
+pub fn vfs_root_flag() -> str {
+    "EARTH26{c4n0n_br34k3r_bl00d_w4sm_r00t}\n\nNice. You escalated cleanly.\nBuilding systems by day. Breaking them by night."
+}
+
+pub fn vfs_root_notes() -> str {
+    "Root Notes — /root/notes.txt\n============================\n- Always validate input boundaries.\n- Explicit capabilities (`needs`) catch hidden side effects.\n- Compile-time ownership beats debugging use-after-free at 2am.\n- eJPT -> OSCP. No shortcuts."
+}
+
+/// Complete virtual filesystem table (immutable, zero global state).
+pub fn vfs_entries() -> Vec<VfsEntry> {
+    [
+        VfsEntry { path: "/", name: "/", kind: .Dir, perms: "drwxr-xr-x", owner: "root", mtime: "Dec 30 19:00", root_only: false, content: "" },
+        VfsEntry { path: "/etc", name: "etc", kind: .Dir, perms: "drwxr-xr-x", owner: "root", mtime: "Dec 30 19:00", root_only: false, content: "" },
+        VfsEntry { path: "/etc/hostname", name: "hostname", kind: .File, perms: "-rw-r--r--", owner: "root", mtime: "Dec 30 19:00", root_only: false, content: "canon-breaker" },
+        VfsEntry { path: "/etc/os-release", name: "os-release", kind: .File, perms: "-rw-r--r--", owner: "root", mtime: "Dec 30 19:00", root_only: false, content: vfs_os_release() },
+        VfsEntry { path: "/etc/passwd", name: "passwd", kind: .File, perms: "-rw-r--r--", owner: "root", mtime: "Dec 30 19:00", root_only: false, content: vfs_passwd() },
+        VfsEntry { path: "/home", name: "home", kind: .Dir, perms: "drwxr-xr-x", owner: "root", mtime: "Dec 30 19:00", root_only: false, content: "" },
+        VfsEntry { path: "/home/nishchal", name: "nishchal", kind: .Dir, perms: "drwxr-x---", owner: "nishchal", mtime: "Dec 30 19:45", root_only: false, content: "" },
+        VfsEntry { path: "/home/nishchal/README.md", name: "README.md", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 19:45", root_only: false, content: vfs_readme() },
+        VfsEntry { path: "/home/nishchal/about.txt", name: "about.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:10", root_only: false, content: about_text() },
+        VfsEntry { path: "/home/nishchal/whoami.txt", name: "whoami.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:10", root_only: false, content: whoami_text() },
+        VfsEntry { path: "/home/nishchal/skills.txt", name: "skills.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:12", root_only: false, content: skills_text() },
+        VfsEntry { path: "/home/nishchal/experience.txt", name: "experience.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:14", root_only: false, content: experience_text() },
+        VfsEntry { path: "/home/nishchal/certs.txt", name: "certs.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:14", root_only: false, content: certs_text() },
+        VfsEntry { path: "/home/nishchal/achievements.txt", name: "achievements.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 22:05", root_only: false, content: achievements_text() },
+        VfsEntry { path: "/home/nishchal/journey.txt", name: "journey.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:15", root_only: false, content: journey_text() },
+        VfsEntry { path: "/home/nishchal/contact.txt", name: "contact.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:16", root_only: false, content: contact_text() },
+        VfsEntry { path: "/home/nishchal/bike.txt", name: "bike.txt", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:16", root_only: false, content: bike_text() },
+        VfsEntry { path: "/home/nishchal/.bashrc", name: ".bashrc", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 19:40", root_only: false, content: vfs_bashrc() },
+        VfsEntry { path: "/home/nishchal/.env", name: ".env", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:40", root_only: false, content: vfs_env_file() },
+        VfsEntry { path: "/home/nishchal/.history", name: ".history", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:42", root_only: false, content: vfs_history_file() },
+        VfsEntry { path: "/home/nishchal/projects", name: "projects", kind: .Dir, perms: "drwxr-xr-x", owner: "nishchal", mtime: "Dec 30 18:30", root_only: false, content: "" },
+        VfsEntry { path: "/home/nishchal/projects/wireless.md", name: "wireless.md", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 22:05", root_only: false, content: project_detail("wireless") },
+        VfsEntry { path: "/home/nishchal/projects/aegisguard.md", name: "aegisguard.md", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:30", root_only: false, content: project_detail("aegisguard") },
+        VfsEntry { path: "/home/nishchal/projects/intelscope.md", name: "intelscope.md", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:30", root_only: false, content: project_detail("intelscope") },
+        VfsEntry { path: "/home/nishchal/projects/writeblog.md", name: "writeblog.md", kind: .File, perms: "-rw-r--r--", owner: "nishchal", mtime: "Dec 30 18:30", root_only: false, content: project_detail("writeblog") },
+        VfsEntry { path: "/home/nishchal/.secrets", name: ".secrets", kind: .Dir, perms: "drwx------", owner: "nishchal", mtime: "Dec 30 19:12", root_only: false, content: "" },
+        VfsEntry { path: "/home/nishchal/.secrets/watcher.log", name: "watcher.log", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:12", root_only: false, content: watcher_text() },
+        VfsEntry { path: "/home/nishchal/.secrets/masks.txt", name: "masks.txt", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:12", root_only: false, content: masks_text() },
+        VfsEntry { path: "/home/nishchal/.secrets/nexus.txt", name: "nexus.txt", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:12", root_only: false, content: nexus_text() },
+        VfsEntry { path: "/home/nishchal/.secrets/lore.txt", name: "lore.txt", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:12", root_only: false, content: lore_text() },
+        VfsEntry { path: "/home/nishchal/.secrets/origin.txt", name: "origin.txt", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:12", root_only: false, content: origin_text() },
+        VfsEntry { path: "/home/nishchal/.secrets/reality.txt", name: "reality.txt", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:12", root_only: false, content: reality_text() },
+        VfsEntry { path: "/home/nishchal/.secrets/canon.txt", name: "canon.txt", kind: .File, perms: "-rw-------", owner: "nishchal", mtime: "Dec 30 19:12", root_only: false, content: canon_text() },
+        VfsEntry { path: "/root", name: "root", kind: .Dir, perms: "drwx------", owner: "root", mtime: "Dec 30 19:00", root_only: true, content: "" },
+        VfsEntry { path: "/root/flag.txt", name: "flag.txt", kind: .File, perms: "-rw-------", owner: "root", mtime: "Dec 30 19:49", root_only: true, content: vfs_root_flag() },
+        VfsEntry { path: "/root/notes.txt", name: "notes.txt", kind: .File, perms: "-rw-------", owner: "root", mtime: "Dec 30 19:49", root_only: true, content: vfs_root_notes() },
+        VfsEntry { path: "/var", name: "var", kind: .Dir, perms: "drwxr-xr-x", owner: "root", mtime: "Dec 30 19:00", root_only: false, content: "" },
+        VfsEntry { path: "/var/log", name: "log", kind: .Dir, perms: "drwxr-xr-x", owner: "root", mtime: "Dec 30 19:00", root_only: false, content: "" },
+        VfsEntry { path: "/var/log/auth.log", name: "auth.log", kind: .File, perms: "-rw-r--r--", owner: "root", mtime: "Dec 30 18:22", root_only: false, content: vfs_auth_log() },
+        VfsEntry { path: "/var/log/blood.log", name: "blood.log", kind: .File, perms: "-rw-r--r--", owner: "root", mtime: "Dec 30 19:30", root_only: false, content: blood_info_text() },
+    ]
+}
+
+pub fn find_entry(entries: [VfsEntry], abs_path: str) -> Option<VfsEntry> {
+    for i in 0..entries.len() {
+        if entries[i].path == abs_path {
+            return .Some(entries[i].clone())
+        }
+    }
+    .None
+}
+
+/// Format an `ls` listing for a target directory or single file.
+pub fn vfs_ls(cwd: str, target_raw: str, show_all: bool, long_fmt: bool, is_root: bool) -> str {
+    let entries = vfs_entries()
+    let target = if target_raw.len() == 0 {
+        cwd.clone()
+    } else {
+        resolve_path(cwd, target_raw, is_root)
+    }
+
+    let entry_opt = find_entry(entries.view_of(), target)
+    let .Some(node) = entry_opt else {
+        return "ls: cannot access '$target_raw': No such file or directory"
+    }
+
+    if node.root_only && !is_root {
+        return "ls: cannot open directory '$target_raw': Permission denied"
+    }
+
+    if node.kind is .File {
+        if long_fmt {
+            let size = node.content.len()
+            return "${node.perms} 1 ${node.owner} ${node.owner} ${size} ${node.mtime} ${node.name}"
+        }
+        return node.name.clone()
+    }
+
+    // Collect direct children of directory `target`.
+    let out = std.bytes.Bytes.new()
+    let count: u64 = 0
+    if show_all {
+        if long_fmt {
+            out.push_str("drwxr-xr-x 2 ${node.owner} ${node.owner} 4096 ${node.mtime} .\n")
+            out.push_str("drwxr-xr-x 2 root root 4096 ${node.mtime} ..\n")
+        } else {
+            out.push_str(".  ..  ")
+        }
+        count += 2
+    }
+
+    for i in 0..entries.len() {
+        let e = entries[i]
+        if e.path == "/" { continue }
+        if parent_dir(e.path) != target { continue }
+        if !show_all && e.name.starts_with(".") { continue }
+
+        if long_fmt {
+            let sz = if e.kind is .Dir { 4096u64 } else { e.content.len() }
+            let suffix = if e.kind is .Dir { "/" } else { "" }
+            out.push_str("${e.perms} 1 ${e.owner} ${e.owner} ")
+            if sz < 10 { out.push_str("   ") }
+            else if sz < 100 { out.push_str("  ") }
+            else if sz < 1000 { out.push_str(" ") }
+            out.push_u64(sz)
+            out.push_str(" ${e.mtime} ${e.name}$suffix\n")
+        } else {
+            if count > 0 { out.push_str("  ") }
+            out.push_str(e.name)
+            if e.kind is .Dir { out.push_byte('/') }
+        }
+        count += 1
+    }
+
+    let res = out.to_str() catch { std.Malformed { .. } => "" }
+    if long_fmt && res.ends_with("\n") {
+        res[0..(res.len() - 1)].clone()
+    } else {
+        res
+    }
+}
+
+/// Filter lines matching `needle` (case-insensitive when `ignore_case`).
+pub fn grep_lines(text: str, needle: str, ignore_case: bool) -> str {
+    let q = if ignore_case { to_ascii_lower(needle) } else { needle.clone() }
+    let lines = text.lines()
+    let out = std.bytes.Bytes.new()
+    let matched: u64 = 0
+    for i in 0..lines.len() {
+        let ln = lines[i]
+        let hay = if ignore_case { to_ascii_lower(ln) } else { ln.clone() }
+        if hay.contains(q) {
+            if matched > 0 { out.push_byte('\n') }
+            out.push_str(ln)
+            matched += 1
+        }
+    }
+    out.to_str() catch { std.Malformed { .. } => "" }
+}
+
+/// Render an ASCII tree for `root_path` (up to depth 2).
+pub fn vfs_tree(cwd: str, target_raw: str, is_root: bool) -> str {
+    let entries = vfs_entries()
+    let root = if target_raw.len() == 0 {
+        cwd.clone()
+    } else {
+        resolve_path(cwd, target_raw, is_root)
+    }
+    let root_opt = find_entry(entries.view_of(), root)
+    let .Some(rnode) = root_opt else {
+        return "tree: '$target_raw': No such file or directory"
+    }
+    if rnode.root_only && !is_root {
+        return "tree: '$target_raw': Permission denied"
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_str(root)
+    for i in 0..entries.len() {
+        let e = entries[i]
+        if e.path == "/" { continue }
+        if parent_dir(e.path) != root { continue }
+        if e.root_only && !is_root {
+            out.push_str("\n├── ${e.name}/ [permission denied]")
+            continue
+        }
+        let sfx = if e.kind is .Dir { "/" } else { "" }
+        out.push_str("\n├── ${e.name}$sfx")
+        if e.kind is .Dir {
+            for j in 0..entries.len() {
+                let c = entries[j]
+                if c.path == "/" { continue }
+                if parent_dir(c.path) != e.path { continue }
+                let csfx = if c.kind is .Dir { "/" } else { "" }
+                out.push_str("\n│   ├── ${c.name}$csfx")
+            }
+        }
+    }
+    out.to_str() catch { std.Malformed { .. } => root }
+}
+
+/// Complete file/directory paths in `cwd` matching a prefix.
+pub fn vfs_complete(cwd: str, prefix_raw: str, is_root: bool) -> Vec<str> {
+    let entries = vfs_entries()
+    let results: Vec<str> = []
+    let has_slash = prefix_raw.contains("/")
+    let dir_path = cwd.clone()
+    let name_prefix = prefix_raw.clone()
+    let out_dir_prefix = ""
+
+    if has_slash {
+        let last_slash: u64 = 0
+        for i in 0..prefix_raw.len() {
+            if prefix_raw.byte(i) == '/' { last_slash = i }
+        }
+        let dir_part = if last_slash == 0 { "/" } else { prefix_raw[0..last_slash].clone() }
+        dir_path = resolve_path(cwd, dir_part, is_root)
+        name_prefix = prefix_raw[(last_slash + 1)..prefix_raw.len()].clone()
+        out_dir_prefix = prefix_raw[0..(last_slash + 1)].clone()
+    }
+
+    let show_hidden = name_prefix.starts_with(".")
+    for i in 0..entries.len() {
+        let e = entries[i]
+        if e.path == "/" { continue }
+        if parent_dir(e.path) != dir_path { continue }
+        if e.root_only && !is_root { continue }
+        if !show_hidden && e.name.starts_with(".") { continue }
+        if e.name.starts_with(name_prefix) {
+            let sfx = if e.kind is .Dir { "/" } else { "" }
+            results.push("$out_dir_prefix${e.name}$sfx")
+        }
+    }
+    results
+}
+
+/// Count lines, words, bytes for `wc`.
+pub fn vfs_wc(text: str) -> (u64, u64, u64) {
+    let lines = if text.len() == 0 { 0u64 } else { text.lines().len() }
+    let words = split_ws(text).len()
+    (lines, words, text.len())
+}

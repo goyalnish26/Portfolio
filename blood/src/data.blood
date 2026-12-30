@@ -1,0 +1,131 @@
+namespace portfolio
+
+pub fn help_text() -> str {
+    "SHELL COMMANDS (bash):\n  ls [-a|-l|-la] [path]   List directory contents\n  cd [dir|-|~|..]         Change directory\n  pwd                     Print working directory\n  cat <file...>           Read file contents\n  head / tail [-n N] <f>  First or last N lines\n  grep [-i] <pat> <file>  Search text (supports | grep)\n  tree [dir]              Show directory tree\n  find [dir]              List files recursively\n  wc <file>               Line, word, and byte count\n  file <path>             Describe entry type\n  which <cmd>             Locate command\n  echo <text>             Print text (expands $$USER, $$PWD...)\n  env                     Show environment variables\n  id / uname -a / date    System & identity info\n  sudo su / sudo <cmd>    Escalate to sandboxed root\n  man <cmd>               Command manual page\n  history                 Command history\n  exit                    Exit root shell (or return to Dev)\n\nPORTFOLIO COMMANDS:\n  about        whoami       skills       projects     project <n>\n  experience   certs        achievements journey      contact\n  hero         themes       theme <n>    blood        clear\n  canon        lore         origin       reality      watcher\n  masks        nexus        bike         coffee       miles   peter\n  maskoff\n\nTips: Tab completes commands & paths · Up/Down history\n      Try: ls -la, cat README.md, cat /var/log/auth.log | grep FAILED"
+}
+
+pub fn whoami_text() -> str {
+    "nishchal_goyal\nECE Final Year · SKIT Jaipur, Batch 2027\nJunior Penetration Tester @ CNV Consulting · Backend Developer\nBased in Jaipur, Rajasthan"
+}
+
+pub fn about_text() -> str {
+    "I build backend systems that actually work.\nI break into systems to make them better.\n\nJunior Penetration Tester at CNV Consulting (remote from Jaipur),\nperforming web app VAPT (SQLi, stored XSS) with PoC payloads\nand structured remediation reports.\n\nPreviously interned at Dreamsoft4u (Odoo 15 REST APIs, multi-company\nsecurity) and True Value Infosoft (Flask WriteBlog). Final-year ECE\nat SKIT Jaipur. TryHackMe Top 15% global (132-day streak).\nNPTEL Ethical Hacking (IIT Kharagpur, Elite) · Google Cybersecurity."
+}
+
+pub fn skills_text() -> str {
+    "LANGUAGES:\n  Python, C++, Bash\n\nSECURITY & WIRELESS TOOLS:\n  Burp Suite, nmap, Wireshark, Metasploit, Kali Linux,\n  Aircrack-ng, Wifite2, Discord Webhooks\n\nBACKEND & APIS:\n  Flask, FastAPI, REST APIs, Odoo 15 (ORM & HTTP Controllers),\n  SQLAlchemy, Flask-Login, Flask-WTF\n\nDATABASES & PLATFORMS:\n  PostgreSQL, SQLite, Ubuntu, Git, GitHub, Postman,\n  OverTheWire Bandit (Level 12+)\n\nCONCEPTS:\n  Web Application Penetration Testing, SQL Injection (SQLi) Testing,\n  Stored XSS Testing, Multi-Company / Token Isolation,\n  Vulnerability Reporting, WPA2 Handshake Capture, WPS PIN Attacks,\n  Dictionary Attacks, Input Validation, Parameterized Queries,\n  Regex Rules Engines"
+}
+
+pub fn projects_text() -> str {
+    "wireless           WPA2 & WPS Wireless Security Assessment (2026)\naegisguard         Mini-SIEM Security Platform (2026)\nintelscope         CVE Threat Intelligence Dashboard (2026)\nwriteblog          Full-Stack Blogging Platform\n\nView details: project <name>"
+}
+
+pub fn achievements_text() -> str {
+    "TryHackMe\n  Top 15% global rank · 38 rooms completed\n  5 badges · 132-day highest streak\n\nOverTheWire Bandit\n  Completed through Level 12 with documented solves"
+}
+
+pub fn experience_text() -> str {
+    "CNV Consulting — Junior Penetration Tester\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nDec 2026 – Present | Pune, India (Remote from Jaipur)\n\nPerformed web application vulnerability assessments and\npenetration testing (including SQL injection and stored XSS\ntesting on gate management endpoints).\nVerified findings with proof-of-concept payloads and delivered\nstructured technical reports with remediation steps.\n\n---\n\nDreamsoft4u Pvt. Ltd. — Backend Developer Intern\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nMay 2026 – July 2026 | Jaipur, India\n\nDelivered REST API endpoints for Odoo 15's Sales module\npowering a companion mobile application, in Python on\nPostgreSQL and Ubuntu.\nWrote HTTP controllers and ORM queries with input validation,\nparameterized query construction, and token and company\nisolation logic (multi-company security) to prevent SQL injection.\n\nStack: Python · Odoo 15 · PostgreSQL · Ubuntu · Git\n\n---\n\nTrue Value Infosoft Pvt. Ltd. — Python Developer Intern\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nJun 2025 – Aug 2025 | Jaipur, India\n\nShipped WriteBlog, a multi-user Flask blog application with\nauthentication and full CRUD functionality using Flask-Login,\nSQLAlchemy, and Flask-WTF.\n\nStack: Python · Flask · SQLAlchemy · Flask-Login · Flask-WTF\n\n---\n\nAIESEC in Jaipur — Volunteer\n━━━━━━━━━━━━━━━━━━━━━━━━━━\n2023\n\nLeadership development, cross-cultural project\ncoordination, international youth exchange programs."
+}
+
+pub fn certs_text() -> str {
+    "Ethical Hacking — NPTEL, IIT Kharagpur\n  Tier: Elite (62%)\n  Date: October 2026\n  [VERIFIED ✓]\n\nGoogle Cybersecurity Certificate\n  Issuer: Google / Coursera\n  Date: August 2025\n  ID: LGYP4646QM36\n  [VERIFIED ✓]\n\nDeloitte Australia — Cyber Job Simulation\n  Issuer: Forage\n  Date: October 2025\n  ID: 2LN74jKozspnmt3kh\n  [VERIFIED ✓]\n\nJ.P. Morgan — Software Engineering Job Simulation\n  Issuer: Forage\n  Date: October 2025\n  ID: BvwC2Ge8oKbGSzgfr\n  [VERIFIED ✓]\n\nPLC Programming & Its Applications\n  Issuer: CSIR-CEERI\n  Date: November 2024\n  [VERIFIED ✓]"
+}
+
+pub fn journey_text() -> str {
+    "Started learning Python in 2nd year.\nFell in love with backend development.\nBuilt Flask projects, REST APIs, databases.\n\nECE student doing cybersecurity was unconventional.\nEveryone said: embedded systems, placement chasing.\nI said: no thanks.\n\nStarted with OverTheWire Bandit. Level 12+.\nMoved to TryHackMe CS101 path.\nBuilding my own SIEM tools.\n\nThe learning never stops.\nThe canon isn't the destination.\nBreaking it is."
+}
+
+pub fn canon_text() -> str {
+    "Canon Event 1:\n  Everyone told me: ECE = embedded systems\nCanon Breaker Response:\n  I chose: backend + cybersecurity\n\nCanon Event 2:\n  Placement culture = TCS / Infosys / Wipro\nCanon Breaker Response:\n  I'm building my own path\n\nCanon Event 3:\n  Students follow the conventional roadmap\nCanon Breaker Response:\n  I break the roadmap\n\nThis universe rewards risk-takers.\nI'm taking risks."
+}
+
+pub fn lore_text() -> str {
+    "Started in 2nd year with Python basics.\nSyntax felt natural. Logic clicked.\n\nBuilt small projects. Flask apps. Database queries.\nFell in love with the craft.\n\n3rd year: discovered cybersecurity.\nFound something even more compelling —\nthe intersection of building AND breaking.\n\nECE student doing backend + hacking?\nNot on the conventional path.\nBut the best journeys never are.\n\nEveryone has a canon event — the moment\nthe universe tells you who you're supposed to be.\n\nI rejected mine."
+}
+
+pub fn origin_text() -> str {
+    "SKIT Jaipur\nB.Tech Electronics & Communication Engineering\nBatch 2027 · 7.5 CGPA · No Backlogs\n\nStarted with Python.\nMoved to FastAPI, Flask.\nREST APIs became home.\n\nFound security in year 3.\nNever looked back.\n\nThis is where it began."
+}
+
+pub fn reality_text() -> str {
+    "Current State:\n  Final year ECE student @ SKIT Jaipur\n  Junior Penetration Tester @ CNV Consulting (Remote)\n  TryHackMe Top 15% global · 132-day highest streak\n  NPTEL Ethical Hacking (IIT Kharagpur, Elite 62%)\n\nGoals:\n  Build deep offensive security + backend engineering chops\n  Complete eJPT certification\n  Begin OSCP pathway\n  Build more SIEM & security automation tools\n\nBut I'm not stopping."
+}
+
+pub fn watcher_text() -> str {
+    "You weren't supposed to find this.\n\nBut you did.\n\nThis terminal is a window into parallel dimensions.\nEach theme is a different universe.\nEach command is a breadcrumb.\n\nThe watcher observes all versions of reality.\nThe one where you chose the mask.\nThe one where you put it down.\nThe one where you break the canon.\n\nWelcome to Earth-26."
+}
+
+pub fn masks_text() -> str {
+    "Mask 1: THE DEVELOPER\n  Clean code. REST APIs. Production systems.\n  Writes. Ships. Iterates.\n  Attention to detail. Craft matters.\n\nMask 2: THE SECURITY RESEARCHER\n  Breaking systems. Finding entry points.\n  Ethical hacking. Offensive mindset.\n  Nobody gets past. Always looking deeper.\n\nSame person.\nDifferent masks.\nSame core: curiosity + precision + relentless learning.\n\nThe masks are real.\nThe person beneath them is realer."
+}
+
+pub fn nexus_text() -> str {
+    "Current Universe: Earth-26\nStatus: Stable\nAnomalies: None detected\n\nDimension bridged via Spider-Verse protocol.\nCanon events: 3 rejected\nReality stability: High\nObserver status: Active\n\nWelcome to the nexus point.\nThis is where the canon breaks."
+}
+
+pub fn bike_text() -> str {
+    "Honda CB350 Classic · 2024 · Jaipur\n\nBlack fuel tank, retro frame, classic vibes.\nTwo wheels. Open road. No distractions.\n\nWhen the terminal gets too intense,\nthe bike reminds me: sometimes you just ride."
+}
+
+pub fn miles_text() -> str {
+    "NAAAHHHHHH,\nThe mask stays on."
+}
+
+pub fn peter_text() -> str {
+    "With great power, \ncomes great technical debt."
+}
+
+pub fn themes_text() -> str {
+    "Available themes:\n\nlight  dark  peter  miles  noir  2099  kali\n\nUsage: theme <name>\nExample: theme miles"
+}
+
+pub fn coffee_text(seed: u64) -> str {
+    let idx = seed % 5
+    match idx {
+        0 => "☕ Status: Brewing...\nCurrent caffeine level: 73%\nMotivation multiplier: 2.1x",
+        1 => "☕ Null pointer exception detected in coffee cup\nStack overflow of espresso shots\nNo solutions. Only more coffee.",
+        2 => "☕ Coffee status: Too hot to handle\nTemperature: Absolute unit\nRecommendation: Wait 5 minutes. Or don't.",
+        3 => "☕ Coffee debug log:\n[01:47:23] Coffee loaded\n[01:47:24] Neural pathways activated\n[01:47:26] Debugging initiated. All systems nominal.",
+        _ => "☕ sudo make coffee\n[sudo] password for nishchal:\nMaking coffee... ✓ Complete",
+    }
+}
+
+pub fn project_detail(name: str) -> str {
+    match name {
+        "wireless" | "wpa2" | "wps" => "Wireless Network Security Assessment (2026)\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nWPA2 and WPS attack lab conducted on authorized networks:\n\n  • Captured a WPA2 4-way handshake on an owned home network\n    by forcing client reauthentication; recovered passphrase\n    via dictionary attack against rockyou.txt\n  • Identified and exploited a WPS-enabled router (authorized\n    family network) to recover its passphrase directly\n  • Documented both attacks with root-cause analysis and\n    mitigations in a public writeup on GitHub\n\nStack: Kali Linux · Aircrack-ng · Wifite2",
+        "aegisguard" => "AegisGuard — Real-time Security Monitoring Platform (2026)\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nExtended an AI-scaffolded mini-SIEM by modifying its stateful\nregex-based rules engine to detect SSH brute-force attempts,\nand added real-time Discord webhook alerting for detections.\n\nStack: FastAPI · SQLite · Python · Discord Webhooks\n\nRepository: github.com/goyalnish26/AegisGuard\nLive Demo: goyalnish26.github.io/AegisGuard",
+        "intelscope" | "intelscope-pulse" => "IntelScope-Pulse — CVE Threat Intelligence Dashboard (2026)\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nBuilt a CVE dashboard aggregating live data from the NVD API\nand security news feeds, with custom date-filtering to\nsurface current CVEs.\n\nStack: Lovable · NVD API · News Feeds\n\nRepository: github.com/goyalnish26/IntelScope-Pulse",
+        "writeblog" => "WriteBlog — Full-Stack Blogging Platform\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nMulti-user Flask blogging application with authentication,\nfull CRUD functionality, Flask-Login, SQLAlchemy, and Flask-WTF.\n\nStack: Python · Flask · SQLAlchemy · Flask-Login · Flask-WTF\n\nRepository: github.com/goyalnish26/writeblog",
+        _ => "Project not found.\nAvailable: wireless, aegisguard, intelscope, writeblog",
+    }
+}
+
+pub fn contact_text() -> str {
+    "Email: goyalnishchal71@gmail.com\nLinkedIn: linkedin.com/in/nishchal-goyal-6409a5289\nGitHub: github.com/goyalnish26\n\nOpen to: SOC Analyst · Security Intern · \n         Pentesting · Backend Development\nLocation: Remote or Jaipur-based\nResponse: < 24 hours"
+}
+
+pub fn greeting_name() -> str {
+    " ███╗   ██╗██╗███████╗██╗  ██╗ ██████╗██╗  ██╗ █████╗ ██╗     \n ████╗  ██║██║██╔════╝██║  ██║██╔════╝██║  ██║██╔══██╗██║     \n ██╔██╗ ██║██║███████╗███████║██║     ███████║███████║██║     \n ██║╚██╗██║██║╚════██║██╔══██║██║     ██╔══██║██╔══██║██║     \n ██║ ╚████║██║███████║██║  ██║╚██████╗██║  ██║██║  ██║███████╗\n ╚═╝  ╚═══╝╚═╝╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝"
+}
+
+pub fn greeting_figure() -> str {
+    "       ,##,,eew,\n     ,##############C\n  a###############@##\n 7####^`^\"7W7^\"@####\n @#@b`         ^@#@^ \n  ##^,,,,   ,,,,^#^  \n ,,@######\"#######=  \n  .''555\"` '5555b|   \n  T\"@  ,,,^,mg,@,*   \n     %p||`~~'.#`     \n      ^Wp  ,#T       \n     :b''@@b^}       \n  ,^      ^      b 3-\n.<` 'p    <🕷>    b   *.\n      }   #\"GpGb   [ \n      3 * @#######Nl      `\n           ^@##b     ($    !"
+}
+
+pub fn blood_info_text() -> str {
+    "BLOOD RUNTIME v0.0.28 · wasm32-unknown-unknown\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nTarget:    Freestanding WebAssembly (zero host imports)\nSafety:    Compile-time ownership, no GC, no lifetimes\nMemory:    blood_alloc / blood_free arena\nEngine:    portfolio.wasm powers this entire terminal,\n           tab autocomplete, theme engine, and all\n           3 project sandboxes.\nRepo:      github.com/goyalnish26/Portfolio (blood-rewrite)\nLanguage:  github.com/anomalyco/blood"
+}
+
+pub fn terminal_commands() -> Vec<str> {
+    [
+        "ls", "ll", "cd", "pwd", "cat", "head", "tail", "grep", "tree", "find",
+        "wc", "file", "which", "echo", "env", "id", "uname", "sudo", "su", "man",
+        "history", "date", "exit",
+        "about", "whoami", "skills", "projects", "project", "experience",
+        "certs", "achievements", "journey", "contact", "hero", "themes", "theme",
+        "canon", "lore", "origin", "reality", "watcher", "masks",
+        "nexus", "bike", "coffee", "clear", "maskoff", "help",
+        "miles", "peter", "glitch", "blood",
+    ]
+}

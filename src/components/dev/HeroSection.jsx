@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import SpiderWebSVG from './SpiderWebSVG';
+import ParticleName from './ParticleName';
+import { HeroReticleSVG } from './ArtworkSVGs';
 import heroImage from '../../assets/hero.png';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -11,9 +13,13 @@ export default function HeroSection({
 }) {
   const heroRef = useRef(null);
   const containerRef = useRef(null);
+  const tooltipTimerRef = useRef(null);
 
   useEffect(() => {
-    const context = gsap.context(() => {
+    const mm = gsap.matchMedia();
+
+    const buildTimeline = (shouldPin) => {
+      const particleTitle = containerRef.current?.querySelector('.hero-particle-wrap');
       const lettersFirst = containerRef.current?.querySelectorAll('.hero-heading-first .hero-letter');
       const lettersLast = containerRef.current?.querySelectorAll('.hero-heading-last .hero-letter');
       const illustration = containerRef.current?.querySelector('.hero-illustration-img');
@@ -27,16 +33,27 @@ export default function HeroSection({
           start: 'top top',
           end: 'bottom top',
           scrub: true,
-          pin: true,
-          pinSpacing: true,
+          pin: shouldPin,
+          pinSpacing: shouldPin,
         }
       });
+
+      if (particleTitle) {
+        tl.to(particleTitle, {
+          y: -28,
+          opacity: 0,
+          scale: 0.94,
+          duration: 0.85,
+          ease: 'power1.out',
+        }, 0);
+      }
 
       if (lettersFirst && lettersFirst.length) {
         tl.to(lettersFirst, {
           x: (i) => (i - lettersFirst.length / 2) * 15,
           opacity: 0,
           scale: 0.9,
+          duration: 0.85,
           ease: 'power1.out',
         }, 0);
       }
@@ -46,15 +63,16 @@ export default function HeroSection({
           x: (i) => (i - lettersLast.length / 2) * 15,
           opacity: 0,
           scale: 0.9,
+          duration: 0.85,
           ease: 'power1.out',
         }, 0);
       }
 
       if (illustration) {
         tl.to(illustration, {
-          scale: 1.18,
+          scale: 1.16,
           y: -15,
-          filter: 'drop-shadow(0 25px 45px rgba(45, 36, 22, 0.22))',
+          duration: 1,
           ease: 'power1.out',
         }, 0);
       }
@@ -63,7 +81,8 @@ export default function HeroSection({
         tl.to(taglines, {
           y: -30,
           opacity: 0,
-          stagger: 0.1,
+          duration: 0.75,
+          stagger: 0.08,
           ease: 'none',
         }, 0);
       }
@@ -72,25 +91,26 @@ export default function HeroSection({
         tl.to(details, {
           y: 20,
           opacity: 0,
-          stagger: 0.05,
+          duration: 0.7,
+          stagger: 0.04,
           ease: 'none',
         }, 0);
       }
-    }, heroRef);
+    };
 
-    return () => context.revert();
+    mm.add('(min-width: 769px)', () => buildTimeline(true));
+    mm.add('(max-width: 768px)', () => buildTimeline(false));
+
+    return () => {
+      mm.revert();
+      if (tooltipTimerRef.current) clearTimeout(tooltipTimerRef.current);
+    };
   }, []);
 
-  const renderStaggeredLetters = (word, startDelay = 0) => {
-    return word.split('').map((char, index) => (
-      <span
-        key={index}
-        className="hero-letter"
-        style={{ animationDelay: `${startDelay + index * 50}ms` }}
-      >
-        {char === ' ' ? '\u00A0' : char}
-      </span>
-    ));
+  const triggerSpiderTooltip = () => {
+    setSpiderWebTooltip(true);
+    if (tooltipTimerRef.current) clearTimeout(tooltipTimerRef.current);
+    tooltipTimerRef.current = setTimeout(() => setSpiderWebTooltip(false), 6000);
   };
 
   return (
@@ -99,9 +119,15 @@ export default function HeroSection({
         {/* Spider Web Easter Egg */}
         <div
           className="spider-web-wrapper spider-sense-trigger interactive"
-          onClick={() => {
-            setSpiderWebTooltip(true);
-            setTimeout(() => setSpiderWebTooltip(false), 6000);
+          role="button"
+          tabIndex={0}
+          aria-label="Inspect hidden spider web"
+          onClick={triggerSpiderTooltip}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              triggerSpiderTooltip();
+            }
           }}
         >
           <SpiderWebSVG />
@@ -124,18 +150,22 @@ export default function HeroSection({
 
         <div className="hero-grid-container">
           <div className="hero-left-column">
+            <HeroReticleSVG />
             <div className="hero-content">
-              <h1 className="hero-heading">
-                <span className="hero-heading-first">{renderStaggeredLetters("Nishchal", 100)}</span>
-                <span className="hero-heading-last">{renderStaggeredLetters("Goyal", 500)}</span>
-              </h1>
+              <ParticleName first="Nishchal" last="Goyal" />
               <p className="hero-tagline">&quot;Behind the IDE, just a student from Jaipur.&quot;</p>
               <p className="hero-tagline hero-tagline-dim">&quot;Behind the terminal, you won&apos;t know I was there.&quot;</p>
             </div>
           </div>
           <div className="hero-right-column">
             <div className="hero-illustration-wrapper">
-              <img src={heroImage} alt="Nishchal Goyal Illustration" className="hero-illustration-img" />
+              <img
+                src={heroImage}
+                alt="Nishchal Goyal Illustration"
+                className="hero-illustration-img"
+                decoding="async"
+                fetchPriority="high"
+              />
             </div>
           </div>
         </div>

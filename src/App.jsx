@@ -17,29 +17,21 @@ import EntryScreen from './components/entry/EntryScreen';
 import DevMode from './components/dev/DevMode';
 import HackerTerminal from './components/hacker/HackerTerminal';
 
+import {
+  initBloodPortfolio,
+  isBloodReady,
+  getBloodWasmSizeBytes,
+  bloodShell,
+  bloodTabShell,
+  bloodCheckMaskon,
+  bloodData
+} from './wasm/bloodPortfolio';
+
+import { TerminalGlyphIcon, CodeGlyphIcon } from './components/dev/EditorialSVGs';
+
 // Import Constants & Utilities
 import {
-  HELP_TEXT,
-  WHOAMI_TEXT,
-  ABOUT_TEXT,
-  SKILLS_TEXT,
-  PROJECTS_TEXT,
-  EXPERIENCE_TEXT,
-  CERTS_TEXT,
-  JOURNEY_TEXT,
   CONTACT_TEXT_JSX,
-  CANON_TEXT,
-  LORE_TEXT,
-  ORIGIN_TEXT,
-  REALITY_TEXT,
-  WATCHER_TEXT,
-  MASKS_TEXT,
-  NEXUS_TEXT,
-  BIKE_TEXT,
-  MILES_TEXT,
-  PETER_TEXT,
-  THEMES_TEXT,
-  COFFEE_TEXTS,
   getGreetingOutput
 } from './config/portfolioData';
 
@@ -47,10 +39,78 @@ const TerminalText = ({ children }) => (
   <pre className="terminal-output-text">{children}</pre>
 );
 
+function safeGetStorage(storage, key, fallback = null) {
+  try {
+    const val = storage?.getItem(key);
+    return val !== null && val !== undefined ? val : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function safeSetStorage(storage, key, value) {
+  try {
+    storage?.setItem(key, value);
+  } catch {
+    // Ignore storage access errors in restricted/private contexts
+  }
+}
+
+function formatWasmGreeting() {
+  if (!isBloodReady()) return getGreetingOutput();
+  const nameArt = bloodData('greeting_name');
+  const figureArt = bloodData('greeting_figure');
+  if (!nameArt || !figureArt) return getGreetingOutput();
+  return (
+    <div className="terminal-system-greeting">
+      <div className="terminal-hero-row">
+        <div className="terminal-hero-left">
+          <pre className="terminal-ascii-art">{nameArt}</pre>
+          <div className="terminal-welcome-msg" style={{ marginTop: '1rem' }}>Welcome back.</div>
+          <div className="terminal-welcome-sub" style={{ fontStyle: 'italic', margin: '0.4rem 0', color: 'var(--hacker-secondary)' }}>
+            building systems by day<br />
+            breaking them by night
+          </div>
+          <div className="terminal-welcome-sub">Type &apos;help&apos; to begin · Powered by Blood WASM (&apos;blood&apos; for info).</div>
+        </div>
+        <div className="terminal-hero-right">
+          <pre className="terminal-ascii-figure">{figureArt}</pre>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function formatProjectOutput(targetProj, fallbackText) {
+  if (targetProj === 'aegisguard') {
+    return (
+      <pre className="terminal-output-text">
+        {`AegisGuard — Real-time Security Monitoring Platform\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nReal-time log monitoring tailing auth.log and\nweb_access.log streams. Detects:\n\n  • SSH Brute Force (5+ failed attempts per 60s window)\n  • SQL Injection patterns\n  • Cross-Site Scripting (XSS) vectors\n  • Path Traversal attempts\n  • Sensitive directory discovery\n\nCustom regex rules engine. Zero dependencies.\nLive attack simulator sandbox for testing.\nDiscord webhook alerts for High + Critical severity events.\n\nStack: Python · FastAPI · SQLite · JavaScript\n\nRepository: `}<a href="https://github.com/goyalnish26/AegisGuard" target="_blank" rel="noopener noreferrer" className="terminal-link">github.com/goyalnish26/AegisGuard</a>{`\nLive Demo: `}<a href="https://goyalnish26.github.io/AegisGuard" target="_blank" rel="noopener noreferrer" className="terminal-link">goyalnish26.github.io/AegisGuard</a>
+      </pre>
+    );
+  }
+  if (targetProj === 'intelscope' || targetProj === 'intelscope-pulse') {
+    return (
+      <pre className="terminal-output-text">
+        {`IntelScope-Pulse — CVE Threat Intelligence Dashboard\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nLive threat intelligence dashboard pulling CVE data\nfrom the NVD API. Features:\n\n  • Dynamic 90-day rolling window queries\n  • Real-time severity breakdown charts\n  • Persistent CVE watchlist\n  • Actionable threat classification\n\nBuilt for analysts who want signal, not noise.\n\nStack: React · NVD API · Chart.js\n\nRepository: `}<a href="https://github.com/goyalnish26/IntelScope-Pulse" target="_blank" rel="noopener noreferrer" className="terminal-link">github.com/goyalnish26/IntelScope-Pulse</a>
+      </pre>
+    );
+  }
+  if (targetProj === 'writeblog') {
+    return (
+      <pre className="terminal-output-text">
+        {`WriteBlog — Full-Stack Blogging Platform\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nPolished Flask blogging application with:\n\n  • Role-based authentication (reader/author/admin)\n  • Markdown editor with live preview\n  • Nested comments system\n  • Likes and bookmarks\n  • Image uploads\n  • Admin analytics dashboard\n  • Rate-limited auth routes\n  • Full Docker + CI/CD pipeline\n\nStack: Python · Flask · SQLAlchemy · Bootstrap 5 ·\n       Chart.js · Docker · GitHub Actions\n\nRepository: `}<a href="https://github.com/goyalnish26/writeblog" target="_blank" rel="noopener noreferrer" className="terminal-link">github.com/goyalnish26/writeblog</a>
+      </pre>
+    );
+  }
+  return <TerminalText>{fallbackText}</TerminalText>;
+}
+
 function App() {
   const [mode, setMode] = useState('entry'); // 'entry', 'dev', 'hacker'
   const [transitioning, setTransitioning] = useState(false);
   const [entryExpandingSide, setEntryExpandingSide] = useState(null); // 'dev' or 'hacker'
+  const [curtainPhase, setCurtainPhase] = useState(null); // null | 'enter' | 'exit'
 
   // Developer Menu state
   const [menuOpen, setMenuOpen] = useState(false);
@@ -65,15 +125,22 @@ function App() {
   const [cursorPos, setCursorPos] = useState(0);
   const [isGlitching, setIsGlitching] = useState(false);
   const [hackerTheme, setHackerTheme] = useState(() => {
-    return localStorage.getItem('hackerModeTheme') || 'dark';
+    return safeGetStorage(typeof window !== 'undefined' ? window.localStorage : null, 'hackerModeTheme', 'dark');
   });
   const [canonRejectedActive, setCanonRejectedActive] = useState(false);
   const [exitingTerminal, setExitingTerminal] = useState(false);
   const [tabSuggestions, setTabSuggestions] = useState([]);
   const [unmaskProtocolState, setUnmaskProtocolState] = useState(null); // null, 'exit', 'sync', 'off'
+  const [bloodStatus, setBloodStatus] = useState('BLOOD WASM LOADING...');
+  const [shellCwd, setShellCwd] = useState('/home/nishchal');
+  const [shellPrevCwd, setShellPrevCwd] = useState('/home/nishchal');
+  const [shellIsRoot, setShellIsRoot] = useState(false);
+  const [shellPrompt, setShellPrompt] = useState('nishchal@canon-breaker:~$ ');
 
   const terminalInputRef = useRef(null);
   const terminalHistoryRef = useRef(null);
+  const isMaskProtocolRunning = useRef(false);
+  const isUnmaskProtocolRunning = useRef(false);
 
   // Navbar blur background state
   const [scrolled, setScrolled] = useState(false);
@@ -88,7 +155,7 @@ function App() {
   const [devPostCreditsState, setDevPostCreditsState] = useState(null); // null, 'wait', 'rejected', 'loading', 'cursor'
   const [spiderSenseNear, setSpiderSenseNear] = useState(false);
   const [devNightMode, setDevNightMode] = useState(() => {
-    const saved = localStorage.getItem('devModeNightMode');
+    const saved = safeGetStorage(typeof window !== 'undefined' ? window.localStorage : null, 'devModeNightMode', null);
     return saved !== null ? saved === 'true' : true;
   });
   const devPostCreditsSentinelRef = useRef(null);
@@ -96,31 +163,46 @@ function App() {
   const toggleDevNightMode = () => {
     setDevNightMode(prev => {
       const next = !prev;
-      localStorage.setItem('devModeNightMode', String(next));
+      safeSetStorage(window.localStorage, 'devModeNightMode', String(next));
       return next;
     });
   };
 
-  // Smooth expand transition for entry screen
+  // Cinematic expand + curtain transition (zero wrapper transform around DevMode so fixed/sticky/ScrollTrigger stay 100% accurate!)
   const entryTransition = useCallback((targetMode) => {
     if (entryExpandingSide) return;
     setEntryExpandingSide(targetMode);
+    setCurtainPhase('enter');
     track('Entry Choice Selected', { selection: targetMode });
 
-    // After expand animation completes (700ms), switch mode
+    // Mount target mode underneath the opaque curtain (no wrapper transform!)
     setTimeout(() => {
       setMode(targetMode);
-      setEntryExpandingSide(null);
       if (targetMode === 'hacker') {
         setHackerState('terminal');
         setHackerInput('');
         setCursorPos(0);
         setHistoryIndex(-1);
-        setHackerHistory([{ command: null, output: getGreetingOutput() }]);
+        setHackerHistory([{ command: null, output: formatWasmGreeting(), prompt: 'nishchal@canon-breaker:~$ ' }]);
+        setTabSuggestions([]);
         setCanonRejectedActive(false);
         setExitingTerminal(false);
+        setShellCwd('/home/nishchal');
+        setShellPrevCwd('/home/nishchal');
+        setShellIsRoot(false);
+        setShellPrompt('nishchal@canon-breaker:~$ ');
       }
-    }, 700);
+      // Wait 2 frames so DevMode / ScrollTrigger measure cleanly underneath, then smoothly lift curtain
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setCurtainPhase('exit');
+          setTimeout(() => {
+            setEntryExpandingSide(null);
+            setCurtainPhase(null);
+          }, 620);
+        });
+      });
+    }, 520);
   }, [entryExpandingSide]);
 
   // Canon Shift glitch transition — ONLY for switching between dev <-> hacker
@@ -137,11 +219,17 @@ function App() {
         setHackerInput('');
         setCursorPos(0);
         setHistoryIndex(-1);
-        setHackerHistory([{ command: null, output: getGreetingOutput() }]);
+        setHackerHistory([{ command: null, output: formatWasmGreeting(), prompt: 'nishchal@canon-breaker:~$ ' }]);
+        setTabSuggestions([]);
         setCanonRejectedActive(false);
         setExitingTerminal(false);
+        setShellCwd('/home/nishchal');
+        setShellPrevCwd('/home/nishchal');
+        setShellIsRoot(false);
+        setShellPrompt('nishchal@canon-breaker:~$ ');
       } else if (targetMode === 'dev') {
         isMaskProtocolRunning.current = false;
+        isUnmaskProtocolRunning.current = false;
       }
     }, 400);
 
@@ -153,7 +241,6 @@ function App() {
 
   const triggerMaskProtocol = useCallback(() => {
     if (isMaskProtocolRunning.current) return;
-    // eslint-disable-next-line react-hooks/immutability
     isMaskProtocolRunning.current = true;
     setMaskProtocolState('init');
     track('Mask Protocol Started');
@@ -173,22 +260,39 @@ function App() {
     }, 2600);
   }, [triggerTransition]);
 
+  const triggerUnmaskProtocol = useCallback(() => {
+    if (isUnmaskProtocolRunning.current) return;
+    isUnmaskProtocolRunning.current = true;
+    setUnmaskProtocolState('exit');
+    track('Unmask Protocol Started');
+
+    setTimeout(() => setUnmaskProtocolState('sync'), 800);
+    setTimeout(() => setUnmaskProtocolState('off'), 1600);
+    setTimeout(() => {
+      triggerTransition('dev');
+      setTimeout(() => {
+        setUnmaskProtocolState(null);
+        isUnmaskProtocolRunning.current = false;
+      }, 1000);
+    }, 2200);
+  }, [triggerTransition]);
+
   const triggerBikeRide = () => {
     const newRide = { id: Date.now() + Math.random() };
-    setBikeRides(prev => [...prev, newRide]);
+    setBikeRides(prev => [...prev.slice(-2), newRide]);
     track('Bike Ride Triggered');
   };
 
   // Dev mode keydown buffer for "maskon"
   const devKeyBuffer = useRef('');
-  const isMaskProtocolRunning = useRef(false);
   useEffect(() => {
     if (mode !== 'dev') return;
     const handleDevKeyDown = (e) => {
-      if (e.target.closest('input, textarea')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target?.isContentEditable || e.target?.closest?.('input, textarea, select')) return;
       if (e.key.length === 1) {
         devKeyBuffer.current = (devKeyBuffer.current + e.key.toLowerCase()).slice(-10);
-        if (devKeyBuffer.current.endsWith('maskon')) {
+        if (devKeyBuffer.current.endsWith('maskon') || (isBloodReady() && bloodCheckMaskon(devKeyBuffer.current))) {
           triggerMaskProtocol();
           devKeyBuffer.current = '';
         }
@@ -204,7 +308,7 @@ function App() {
 
   useEffect(() => {
     if (mode !== 'dev' || !devPostCreditsSentinelRef.current) return;
-    if (sessionStorage.getItem('devPostCreditsSeen')) return;
+    if (safeGetStorage(window.sessionStorage, 'devPostCreditsSeen', null)) return;
 
     const observer = new IntersectionObserver(([entry]) => {
       isSentinelIntersecting.current = entry.isIntersecting;
@@ -214,7 +318,7 @@ function App() {
 
         postCreditsTimer.current = setTimeout(() => {
           if (isSentinelIntersecting.current) {
-            sessionStorage.setItem('devPostCreditsSeen', 'true');
+            safeSetStorage(window.sessionStorage, 'devPostCreditsSeen', 'true');
             setDevPostCreditsState('wait');
             track('Dev Post Credits Triggered');
 
@@ -246,9 +350,18 @@ function App() {
     };
   }, [mode]);
 
-  // Initialize Vercel Analytics
+  // Initialize Vercel Analytics + Blood WASM Core
   useEffect(() => {
     inject();
+    initBloodPortfolio()
+      .then(() => {
+        const kb = (getBloodWasmSizeBytes() / 1024).toFixed(1);
+        setBloodStatus(`BLOOD v0.0.28 · WASM (${kb} KB)`);
+      })
+      .catch((err) => {
+        console.error('Blood WASM init failed:', err);
+        setBloodStatus('BLOOD WASM ERROR');
+      });
   }, []);
 
   // Sync Titles and Meta Tags dynamically for SEO
@@ -293,7 +406,7 @@ function App() {
         setScrolled(false);
       }
     };
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -331,40 +444,47 @@ function App() {
     }
   }, [mode, updateTriggerRects]);
 
-  // Proximity handler using cached offsets
+  // Proximity handler using cached offsets (squared distance + edge-triggered state)
+  const spiderSenseRef = useRef(false);
   useEffect(() => {
     if (isTouchDevice || mode !== 'dev') {
+      if (spiderSenseRef.current) {
+        spiderSenseRef.current = false;
+        setSpiderSenseNear(false);
+      }
       return;
     }
 
     const onMouseMove = (e) => {
-      const mousePageX = e.clientX + window.scrollX;
-      const mousePageY = e.clientY + window.scrollY;
+      const rects = triggerRects.current;
+      let near = false;
 
-      if (triggerRects.current.length > 0) {
-        let near = false;
+      if (rects.length > 0) {
+        const mousePageX = e.clientX + window.scrollX;
+        const mousePageY = e.clientY + window.scrollY;
         const radius = window.innerWidth < 768 ? 60 : 40;
+        const radiusSq = radius * radius;
 
-        for (let i = 0; i < triggerRects.current.length; i++) {
-          const rect = triggerRects.current[i];
+        for (let i = 0; i < rects.length; i++) {
+          const rect = rects[i];
           const dx = Math.max(rect.left - mousePageX, 0, mousePageX - rect.right);
           const dy = Math.max(rect.top - mousePageY, 0, mousePageY - rect.bottom);
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < radius) {
+          if (dx * dx + dy * dy < radiusSq) {
             near = true;
             break;
           }
         }
+      }
+
+      if (near !== spiderSenseRef.current) {
+        spiderSenseRef.current = near;
         setSpiderSenseNear(near);
-      } else {
-        setSpiderSenseNear(false);
       }
     };
 
-    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
-      setSpiderSenseNear(false); // Clean up state cleanly without synchronous render triggers
     };
   }, [mode, isTouchDevice]);
 
@@ -382,32 +502,19 @@ function App() {
     }
   }, [mode, hackerState]);
 
-  // All available terminal commands for Tab autocomplete
-  const TERMINAL_COMMANDS = [
-    'about', 'whoami', 'skills', 'projects', 'project', 'experience',
-    'certs', 'journey', 'contact', 'hero', 'themes', 'theme',
-    'canon', 'lore', 'origin', 'reality', 'watcher', 'masks',
-    'nexus', 'bike', 'coffee', 'clear', 'maskoff', 'help',
-    'miles', 'peter', 'glitch'
-  ];
-
-  // Handle terminal command execution
+  // Handle terminal command execution (full bash VFS powered by Blood WASM)
   const handleTerminalKeyDown = (e) => {
-    // Tab autocomplete
+    // Smart Tab autocomplete (commands AND file/dir paths via Blood WASM)
     if (e.key === 'Tab') {
       e.preventDefault();
-      const typed = hackerInput.trim().toLowerCase();
-      if (!typed) return;
+      if (!hackerInput || !isBloodReady()) return;
 
-      const matches = TERMINAL_COMMANDS.filter(cmd => cmd.startsWith(typed));
-
+      const matches = bloodTabShell(shellCwd, hackerInput, shellIsRoot);
       if (matches.length === 1) {
-        // Single match → autofill
         setHackerInput(matches[0]);
         setCursorPos(matches[0].length);
         setTabSuggestions([]);
       } else if (matches.length > 1) {
-        // Multiple matches → show inline below prompt
         setTabSuggestions(matches);
       }
       return;
@@ -453,172 +560,79 @@ function App() {
     }
     if (e.key === 'Enter') {
       const rawCmd = hackerInput;
-      const cmdTrimmed = rawCmd.trim();
+      const usedPrompt = shellPrompt;
       setHackerInput('');
       setCursorPos(0);
       setHistoryIndex(-1);
 
-      if (!cmdTrimmed) {
-        setHackerHistory(prev => [...prev, { command: '', output: null }]);
+      if (!isBloodReady()) {
+        setHackerHistory(prev => [
+          ...prev,
+          { command: rawCmd, prompt: usedPrompt, output: <TerminalText>Blood WASM runtime is still loading...</TerminalText> }
+        ]);
         return;
       }
 
-      const parts = cmdTrimmed.split(/\s+/);
-      const command = parts[0].toLowerCase();
-      const args = parts.slice(1);
+      const seed = Math.floor(Math.random() * 100000);
+      const res = bloodShell(rawCmd, shellCwd, shellPrevCwd, shellIsRoot, seed);
+
+      if (res.cwd) setShellCwd(res.cwd);
+      if (res.prevCwd) setShellPrevCwd(res.prevCwd);
+      if (typeof res.isRoot === 'boolean') setShellIsRoot(res.isRoot);
+      if (res.prompt) setShellPrompt(res.prompt);
+
+      if (res.action === 'empty') {
+        setHackerHistory(prev => [...prev, { command: '', prompt: usedPrompt, output: null }]);
+        return;
+      }
+
+      track('Terminal Command Executed', { command: res.command, raw: rawCmd.trim() });
 
       let output = null;
-
-      // Abbreviations mapping
-      let cmdMatched = command;
-      if (command === 's') cmdMatched = 'skills';
-      else if (command === 'p') cmdMatched = 'projects';
-      else if (command === 'c') cmdMatched = 'contact';
-
-      track('Terminal Command Executed', { command: cmdMatched, raw: cmdTrimmed });
-
-      switch (cmdMatched) {
-        case 'help':
-          output = <TerminalText>{HELP_TEXT}</TerminalText>;
-          break;
-        case 'whoami':
-          output = <TerminalText>{WHOAMI_TEXT}</TerminalText>;
-          break;
-        case 'about':
-          output = <TerminalText>{ABOUT_TEXT}</TerminalText>;
-          break;
-        case 'skills':
-          output = <TerminalText>{SKILLS_TEXT}</TerminalText>;
-          break;
-        case 'projects':
-          output = <TerminalText>{PROJECTS_TEXT}</TerminalText>;
-          break;
-        case 'project': {
-          const targetProj = args[0] ? args[0].toLowerCase() : '';
-          if (targetProj === 'aegisguard') {
-            output = (
-              <pre className="terminal-output-text">
-                {`AegisGuard — Real-time Security Monitoring Platform\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nReal-time log monitoring tailing auth.log and\nweb_access.log streams. Detects:\n\n  • SSH Brute Force (5+ failed attempts per 60s window)\n  • SQL Injection patterns\n  • Cross-Site Scripting (XSS) vectors\n  • Path Traversal attempts\n  • Sensitive directory discovery\n\nCustom regex rules engine. Zero dependencies.\nLive attack simulator sandbox for testing.\nDiscord webhook alerts for High + Critical severity events.\n\nStack: Python · FastAPI · SQLite · JavaScript\n\nRepository: `}<a href="https://github.com/goyalnish26/AegisGuard" target="_blank" rel="noopener noreferrer" className="terminal-link">github.com/goyalnish26/AegisGuard</a>{`\nLive Demo: `}<a href="https://goyalnish26.github.io/AegisGuard" target="_blank" rel="noopener noreferrer" className="terminal-link">goyalnish26.github.io/AegisGuard</a>
-              </pre>
-            );
-          } else if (targetProj === 'intelscope' || targetProj === 'intelscope-pulse') {
-            output = (
-              <pre className="terminal-output-text">
-                {`IntelScope-Pulse — CVE Threat Intelligence Dashboard\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nLive threat intelligence dashboard pulling CVE data\nfrom the NVD API. Features:\n\n  • Dynamic 90-day rolling window queries\n  • Real-time severity breakdown charts\n  • Persistent CVE watchlist\n  • Actionable threat classification\n\nBuilt for analysts who want signal, not noise.\n\nStack: React · NVD API · Chart.js\n\nRepository: `}<a href="https://github.com/goyalnish26/IntelScope-Pulse" target="_blank" rel="noopener noreferrer" className="terminal-link">github.com/goyalnish26/IntelScope-Pulse</a>
-              </pre>
-            );
-          } else if (targetProj === 'writeblog') {
-            output = (
-              <pre className="terminal-output-text">
-                {`WriteBlog — Full-Stack Blogging Platform\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\nPolished Flask blogging application with:\n\n  • Role-based authentication (reader/author/admin)\n  • Markdown editor with live preview\n  • Nested comments system\n  • Likes and bookmarks\n  • Image uploads\n  • Admin analytics dashboard\n  • Rate-limited auth routes\n  • Full Docker + CI/CD pipeline\n\nStack: Python · Flask · SQLAlchemy · Bootstrap 5 ·\n       Chart.js · Docker · GitHub Actions\n\nRepository: `}<a href="https://github.com/goyalnish26/writeblog" target="_blank" rel="noopener noreferrer" className="terminal-link">github.com/goyalnish26/writeblog</a>
-              </pre>
-            );
-          } else {
-            output = <TerminalText>{`Project not found.
-Available: aegisguard, intelscope, writeblog`}</TerminalText>;
-          }
-          break;
-        }
-        case 'experience':
-          output = <TerminalText>{EXPERIENCE_TEXT}</TerminalText>;
-          break;
-        case 'certs':
-          output = <TerminalText>{CERTS_TEXT}</TerminalText>;
-          break;
-        case 'journey':
-          output = <TerminalText>{JOURNEY_TEXT}</TerminalText>;
-          break;
-        case 'contact':
-          output = <CONTACT_TEXT_JSX />;
-          break;
-        case 'canon':
-          output = <TerminalText>{CANON_TEXT}</TerminalText>;
-          break;
-        case 'lore':
-          output = <TerminalText>{LORE_TEXT}</TerminalText>;
-          break;
-        case 'origin':
-          output = <TerminalText>{ORIGIN_TEXT}</TerminalText>;
-          break;
-        case 'reality':
-          output = <TerminalText>{REALITY_TEXT}</TerminalText>;
-          break;
-        case 'watcher':
-          output = <TerminalText>{WATCHER_TEXT}</TerminalText>;
-          break;
-        case 'masks':
-          output = <TerminalText>{MASKS_TEXT}</TerminalText>;
-          break;
-        case 'nexus':
-          output = <TerminalText>{NEXUS_TEXT}</TerminalText>;
-          break;
-        case 'bike':
-          output = <TerminalText>{BIKE_TEXT}</TerminalText>;
-          break;
-        case 'coffee': {
-          const randomIndex = Math.floor(Math.random() * COFFEE_TEXTS.length);
-          output = <TerminalText>{COFFEE_TEXTS[randomIndex]}</TerminalText>;
-          break;
-        }
-        case 'miles':
-          output = <TerminalText>{MILES_TEXT}</TerminalText>;
-          break;
-        case 'peter':
-          output = <TerminalText>{PETER_TEXT}</TerminalText>;
-          break;
-        case 'glitch':
-          setIsGlitching(true);
-          setTimeout(() => {
-            setIsGlitching(false);
-          }, 250);
-          output = null;
-          break;
-        case 'hero':
-          output = getGreetingOutput();
-          break;
-        case 'themes':
-          output = <TerminalText>{THEMES_TEXT}</TerminalText>;
-          break;
-        case 'theme': {
-          const targetTheme = args[0] ? args[0].toLowerCase() : '';
-          const validThemes = ['light', 'dark', 'peter', 'miles', 'noir', '2099', 'kali'];
-          if (validThemes.includes(targetTheme)) {
-            setHackerTheme(targetTheme);
-            localStorage.setItem('hackerModeTheme', targetTheme);
-            let themeResponse = '';
-            if (targetTheme === 'light') themeResponse = "Day Mode Activated.\nTheme updated successfully.";
-            else if (targetTheme === 'dark') themeResponse = "Night Mode Activated.\nTheme updated successfully.";
-            else if (targetTheme === 'peter') themeResponse = "Dimension Shift Successful.\nPeter Universe Connected.";
-            else if (targetTheme === 'miles') themeResponse = "Dimension Shift Successful.\nEarth-1610 Connected.";
-            else if (targetTheme === 'noir') themeResponse = "Dimension Shift Successful.\nNoir Universe Connected.";
-            else if (targetTheme === '2099') themeResponse = "Dimension Shift Successful.\nNueva York Connected.";
-            else if (targetTheme === 'kali') themeResponse = "Kali Environment Loaded.\nHappy Hacking.";
-            output = <TerminalText>{themeResponse}</TerminalText>;
-            track('Hacker Theme Switched', { theme: targetTheme });
-          } else {
-            output = <TerminalText>{`Theme not found.
-Type: themes
-to view available themes.`}</TerminalText>;
-          }
-          break;
-        }
+      switch (res.action) {
         case 'clear':
           setHackerHistory([]);
           return;
         case 'maskoff':
-          setUnmaskProtocolState('exit');
-          setTimeout(() => setUnmaskProtocolState('sync'), 800);
-          setTimeout(() => setUnmaskProtocolState('off'), 1600);
-          setTimeout(() => {
-            triggerTransition('dev');
-            setTimeout(() => setUnmaskProtocolState(null), 1000);
-          }, 2200);
+          triggerUnmaskProtocol();
           return;
+        case 'glitch':
+          setIsGlitching(true);
+          setTimeout(() => setIsGlitching(false), 250);
+          output = null;
+          break;
+        case 'hero':
+          output = formatWasmGreeting();
+          break;
+        case 'contact':
+          output = <CONTACT_TEXT_JSX />;
+          break;
+        case 'project':
+          output = formatProjectOutput(res.value, res.output);
+          break;
+        case 'history': {
+          const histLines = hackerHistory
+            .map(h => h.command)
+            .filter(c => c !== null && c !== undefined && c.trim() !== '')
+            .map((c, idx) => `${String(idx + 1).padStart(4, ' ')}  ${c}`)
+            .join('\n');
+          output = <TerminalText>{histLines || '  (no commands yet)'}</TerminalText>;
+          break;
+        }
+        case 'date':
+          output = <TerminalText>{new Date().toString()}</TerminalText>;
+          break;
+        case 'theme':
+          setHackerTheme(res.value);
+          safeSetStorage(window.localStorage, 'hackerModeTheme', res.value);
+          output = <TerminalText>{res.output}</TerminalText>;
+          track('Hacker Theme Switched', { theme: res.value });
+          break;
         default:
-          output = <TerminalText>{`Command not found: ${command}\nType 'help' for available commands.`}</TerminalText>;
+          output = res.output ? <TerminalText>{res.output}</TerminalText> : null;
       }
 
-      setHackerHistory(prev => [...prev, { command: rawCmd, output }]);
+      setHackerHistory(prev => [...prev, { command: rawCmd, prompt: usedPrompt, output }]);
     }
   };
 
@@ -640,30 +654,52 @@ to view available themes.`}</TerminalText>;
       {mode !== 'entry' && (
         <button
           className={`mode-toggle-button ${mode === 'dev' ? 'dev-toggle' : 'hacker-toggle'}`}
+          aria-label={mode === 'dev' ? 'Switch to terminal mode' : 'Switch to developer mode'}
           onClick={() => {
             if (mode === 'dev') {
               triggerMaskProtocol();
             } else {
-              setUnmaskProtocolState('exit');
-              setTimeout(() => setUnmaskProtocolState('sync'), 800);
-              setTimeout(() => setUnmaskProtocolState('off'), 1600);
-              setTimeout(() => {
-                triggerTransition('dev');
-                setTimeout(() => setUnmaskProtocolState(null), 1000);
-              }, 2200);
+              triggerUnmaskProtocol();
             }
           }}
         >
-          {mode === 'dev' ? '[ >_ ]' : '[ ◈ DEV ]'}
+          <span className="mode-toggle-inner">
+            {mode === 'dev' ? (
+              <>
+                <TerminalGlyphIcon className="mode-toggle-icon" />
+                <span>Terminal</span>
+              </>
+            ) : (
+              <>
+                <CodeGlyphIcon className="mode-toggle-icon" />
+                <span>Dev</span>
+              </>
+            )}
+          </span>
         </button>
       )}
 
       {/* Screen 1: Entry Screen */}
-      {(mode === 'entry' || entryExpandingSide) && (
+      {mode === 'entry' && (
         <EntryScreen
           entryExpandingSide={entryExpandingSide}
           entryTransition={entryTransition}
         />
+      )}
+
+      {/* Standalone reveal curtain — never wraps DevMode so fixed/sticky/ScrollTrigger never shift */}
+      {curtainPhase && entryExpandingSide && (
+        <div
+          className={`entry-reveal-curtain ${entryExpandingSide === 'dev' ? 'curtain-dev' : 'curtain-pentest'} ${curtainPhase === 'exit' ? 'curtain-exit' : ''}`}
+          aria-hidden="true"
+        >
+          <div className="curtain-mark">
+            <span className="curtain-glyph">{entryExpandingSide === 'dev' ? 'NG.' : '>_'}</span>
+            <span className="curtain-label">
+              {entryExpandingSide === 'dev' ? 'Loading developer workspace' : 'Initializing Earth-26 shell'}
+            </span>
+          </div>
+        </div>
       )}
 
       {/* Screen 2: Developer Mode */}
@@ -682,7 +718,7 @@ to view available themes.`}</TerminalText>;
         />
       )}
 
-      {/* Screen 3: Security Researcher Mode */}
+      {/* Screen 3: Penetration Tester Mode */}
       {mode === 'hacker' && (
         <HackerTerminal
           hackerTheme={hackerTheme}
@@ -698,6 +734,9 @@ to view available themes.`}</TerminalText>;
           setTabSuggestions={setTabSuggestions}
           terminalInputRef={terminalInputRef}
           handleTerminalKeyDown={handleTerminalKeyDown}
+          bloodStatus={bloodStatus}
+          shellPrompt={shellPrompt}
+          shellIsRoot={shellIsRoot}
         />
       )}
 
@@ -759,17 +798,17 @@ to view available themes.`}</TerminalText>;
               <div className="sv-panel-noir-title">ANOMALY DETECTED</div>
               <div className="sv-panel-noir-desc">Subject: Nishchal Goyal, ECE &apos;27. Diverging from the prescribed syllabus pathway.</div>
             </div>
-            <div className="sv-panel-noir-2">
+            <div className="sv-panel-noir sv-panel-noir-2">
               <div className="sv-halftone" />
               <div className="sv-panel-noir-title">THE SHIFT</div>
               <div className="sv-panel-noir-desc">Writing high-performance API layers, structuring PostgreSQL queries, building log parsers in the dark.</div>
             </div>
-            <div className="sv-panel-noir-3">
+            <div className="sv-panel-noir sv-panel-noir-3">
               <div className="sv-halftone" />
               <div className="sv-panel-noir-title">CANON BROKEN</div>
               <div className="sv-panel-noir-desc">Standard curriculum expectations rejected. Operating outside standard dimensions.</div>
             </div>
-            <div className="sv-panel-noir-4">
+            <div className="sv-panel-noir sv-panel-noir-4">
               <div className="sv-halftone-multi" />
               <div className="sv-panel-noir-large-splash">REJECTED.</div>
               <div className="sv-panel-noir-splash-sub">NAH, I&apos;MMA DO MY OWN THING.</div>

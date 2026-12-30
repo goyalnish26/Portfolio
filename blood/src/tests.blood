@@ -1,0 +1,216 @@
+namespace portfolio
+
+test "exec_command aliases and core outputs" {
+    let res_s = exec_command_json("S", 0)
+    assert res_s.contains("\"command\":\"skills\"")
+    assert res_s.contains("FastAPI")
+
+    let res_p = exec_command_json("  p  ", 0)
+    assert res_p.contains("\"command\":\"projects\"")
+    assert res_p.contains("aegisguard")
+
+    let res_c = exec_command_json("c", 0)
+    assert res_c.contains("\"action\":\"contact\"")
+    assert res_c.contains("goyalnishchal71@gmail.com")
+}
+
+test "exec_command theme switching and validation" {
+    let ok = exec_command_json("theme miles", 0)
+    assert ok.contains("\"action\":\"theme\"")
+    assert ok.contains("\"value\":\"miles\"")
+    assert ok.contains("Earth-1610")
+
+    let bad = exec_command_json("theme bogus", 0)
+    assert bad.contains("\"action\":\"output\"")
+    assert bad.contains("Theme not found")
+}
+
+test "exec_command project details and blood info" {
+    let proj = exec_command_json("project aegisguard", 0)
+    assert proj.contains("\"action\":\"project\"")
+    assert proj.contains("\"value\":\"aegisguard\"")
+    assert proj.contains("Discord webhook")
+
+    let wifi = exec_command_json("project wireless", 0)
+    assert wifi.contains("WPA2")
+    assert wifi.contains("Aircrack-ng")
+
+    let ach = exec_command_json("achievements", 0)
+    assert ach.contains("TryHackMe")
+    assert ach.contains("Top 15%")
+    assert ach.contains("132-day")
+
+    let sk = exec_command_json("skills", 0)
+    assert sk.contains("C++")
+    assert sk.contains("Burp Suite")
+    assert sk.contains("Wireshark")
+    assert sk.contains("Metasploit")
+
+    let exp = exec_command_json("experience", 0)
+    assert exp.contains("CNV Consulting")
+    assert exp.contains("Multi-Company") || exp.contains("multi-company security")
+
+    let crt = exec_command_json("certs", 0)
+    assert crt.contains("NPTEL")
+    assert crt.contains("IIT Kharagpur")
+
+    let bl = exec_command_json("blood", 0)
+    assert bl.contains("wasm32-unknown-unknown")
+    assert bl.contains("portfolio.wasm")
+}
+
+test "exec_command empty clear maskoff unknown" {
+    assert exec_command_json("   ", 0).contains("\"action\":\"empty\"")
+    assert exec_command_json("clear", 0).contains("\"action\":\"clear\"")
+    assert exec_command_json("maskoff", 0).contains("\"action\":\"maskoff\"")
+    let unk = exec_command_json("foobar", 0)
+    assert unk.contains("bash: foobar: command not found")
+}
+
+test "bash vfs pwd ls cd cat and permissions" {
+    let pwd = exec_shell_json("pwd", "/home/nishchal", "/home/nishchal", false, 0)
+    assert pwd.contains("\"/home/nishchal\"")
+
+    let ls = exec_shell_json("ls", "/home/nishchal", "/home/nishchal", false, 0)
+    assert ls.contains("projects/")
+    assert !ls.contains(".secrets/")
+
+    let lsa = exec_shell_json("ls -la", "/home/nishchal", "/home/nishchal", false, 0)
+    assert lsa.contains(".secrets/")
+    assert lsa.contains(".bashrc")
+    assert lsa.contains("drwxr-xr-x")
+
+    let cd_proj = exec_shell_json("cd projects", "/home/nishchal", "/home/nishchal", false, 0)
+    assert cd_proj.contains("\"cwd\":\"/home/nishchal/projects\"")
+    assert cd_proj.contains("~/projects$ ")
+
+    let cd_back = exec_shell_json("cd -", "/home/nishchal/projects", "/home/nishchal", false, 0)
+    assert cd_back.contains("\"cwd\":\"/home/nishchal\"")
+
+    let denied = exec_shell_json("cat /root/flag.txt", "/home/nishchal", "/home/nishchal", false, 0)
+    assert denied.contains("Permission denied")
+
+    let cd_denied = exec_shell_json("cd /root", "/home/nishchal", "/home/nishchal", false, 0)
+    assert cd_denied.contains("Permission denied")
+}
+
+test "bash sudo su root escalation and exit" {
+    let esc = exec_shell_json("sudo su", "/home/nishchal", "/home/nishchal", false, 0)
+    assert esc.contains("\"action\":\"sudo_su\"")
+    assert esc.contains("\"isRoot\":true")
+    assert esc.contains("root@canon-breaker:~$ ") || esc.contains("root@canon-breaker:/home/nishchal# ")
+
+    let flag = exec_shell_json("cat /root/flag.txt", "/root", "/home/nishchal", true, 0)
+    assert flag.contains("EARTH26{c4n0n_br34k3r_bl00d_w4sm_r00t}")
+
+    let sudo_cat = exec_shell_json("sudo cat /root/flag.txt", "/home/nishchal", "/home/nishchal", false, 0)
+    assert sudo_cat.contains("EARTH26{c4n0n_br34k3r_bl00d_w4sm_r00t}")
+    assert sudo_cat.contains("\"isRoot\":false")
+
+    let drop = exec_shell_json("exit", "/root", "/home/nishchal", true, 0)
+    assert drop.contains("\"action\":\"exit_root\"")
+    assert drop.contains("\"isRoot\":false")
+    assert drop.contains("\"cwd\":\"/home/nishchal\"")
+}
+
+test "bash pipes grep tree wc echo env uname id man" {
+    let piped = exec_shell_json("cat /var/log/auth.log | grep FAILED", "/home/nishchal", "/home/nishchal", false, 0)
+    assert piped.contains("198.51.100.12")
+    assert !piped.contains("Accepted publickey")
+
+    let tr = exec_shell_json("tree", "/home/nishchal", "/home/nishchal", false, 0)
+    assert tr.contains("projects/")
+    assert tr.contains("aegisguard.md")
+
+    let ec = exec_shell_json("echo $$USER $$PWD", "/home/nishchal/projects", "/home/nishchal", false, 0)
+    assert ec.contains("nishchal /home/nishchal/projects")
+
+    let un = exec_shell_json("uname -a", "/home/nishchal", "/home/nishchal", false, 0)
+    assert un.contains("Blood-WASM")
+
+    let id_u = exec_shell_json("id", "/home/nishchal", "/home/nishchal", false, 0)
+    assert id_u.contains("uid=1000(nishchal)")
+
+    let mn = exec_shell_json("man sudo", "/home/nishchal", "/home/nishchal", false, 0)
+    assert mn.contains("SUDO(8)")
+
+    let path_tab = autocomplete_shell("/home/nishchal", "cat pr", false)
+    assert path_tab.len() == 1
+    assert path_tab[0] == "cat projects/"
+
+    let theme_tab = autocomplete_shell("/home/nishchal", "theme m", false)
+    assert theme_tab.len() == 1
+    assert theme_tab[0] == "theme miles"
+
+    let proj_tab = autocomplete_shell("/home/nishchal", "project w", false)
+    assert proj_tab.len() == 2
+
+    let chained = exec_shell_json("cd projects && ls", "/home/nishchal", "/home/nishchal", false, 0)
+    assert chained.contains("\"cwd\":\"/home/nishchal/projects\"")
+    assert chained.contains("aegisguard.md")
+
+    let root_chain = exec_shell_json("ls /root && cat /root/flag.txt", "/home/nishchal", "/home/nishchal", true, 0)
+    assert root_chain.contains("flag.txt")
+    assert root_chain.contains("EARTH26{c4n0n_br34k3r_bl00d_w4sm_r00t}")
+
+    let sudo_cd = exec_shell_json("sudo cd /root", "/home/nishchal", "/home/nishchal", false, 0)
+    assert sudo_cd.contains("command not found")
+    assert sudo_cd.contains("\"cwd\":\"/home/nishchal\"")
+
+    let pipe_err = exec_shell_json("cat nope.txt | grep foo", "/home/nishchal", "/home/nishchal", false, 0)
+    assert pipe_err.contains("No such file or directory")
+
+    let pipe_nopat = exec_shell_json("cat /var/log/auth.log | grep", "/home/nishchal", "/home/nishchal", false, 0)
+    assert pipe_nopat.contains("usage: grep")
+
+    let file_denied = exec_shell_json("file /root/flag.txt", "/home/nishchal", "/home/nishchal", false, 0)
+    assert file_denied.contains("Permission denied")
+}
+
+test "tab autocomplete matches prefixes" {
+    let pr = autocomplete("pr")
+    assert pr.len() == 2
+    assert pr[0] == "projects"
+    assert pr[1] == "project"
+
+    let bl = autocomplete("BL")
+    assert bl.len() == 1
+    assert bl[0] == "blood"
+
+    assert autocomplete("").len() == 0
+}
+
+test "aegisguard sandbox detects ssh and sqli" {
+    let ssh = aegis_simulate_json("ssh", "18:30:00")
+    assert ssh.contains("\"status\":\"THREAT_DETECTED\"")
+    assert ssh.contains("198.51.100.12")
+    assert ssh.contains("18:30:00")
+
+    let sqli = aegis_simulate_json("sqli", "18:31:00")
+    assert sqli.contains("\"status\":\"THREAT_DETECTED\"")
+    assert sqli.contains("OR 1=1")
+}
+
+test "intelscope cve scoring and writeblog docker logs" {
+    let cve = cve_entry_json("cve-2026-9999", 3)
+    assert cve.contains("\"cve\":\"CVE-2026-9999\"")
+    assert cve.contains("\"score\":\"9.3\"")
+    assert cve.contains("\"severity\":\"CRITICAL\"")
+
+    let dkr = docker_rebuild_json("19:00:00")
+    assert dkr.contains("19:00:00")
+    assert dkr.contains("Server restarted successfully")
+}
+
+test "maskon rolling buffer trigger" {
+    assert is_maskon_trigger("abcdMASKON")
+    assert is_maskon_trigger("maskon")
+    assert !is_maskon_trigger("maskoff")
+}
+
+test "coffee rotation deterministic" {
+    let a = coffee_text(0)
+    let b = coffee_text(5)
+    assert a == b
+    assert a != coffee_text(1)
+}

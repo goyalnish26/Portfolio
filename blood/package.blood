@@ -1,0 +1,11 @@
+/// `portfolio`: Nishchal Goyal's dual-identity portfolio core compiled to freestanding
+/// `wasm32-unknown-unknown` (zero host imports, zero capabilities, zero `unsafe`).
+Package {
+    name: "portfolio"
+    src: "src"
+    entry: "portfolio.root"
+    deps: []
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["b_portfolio_*"] }
+}

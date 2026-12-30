@@ -11,9 +11,13 @@ export default function HackerTerminal({
   tabSuggestions,
   setTabSuggestions,
   terminalInputRef,
-  handleTerminalKeyDown
+  handleTerminalKeyDown,
+  bloodStatus,
+  shellPrompt = 'nishchal@canon-breaker:~$ ',
+  shellIsRoot = false
 }) {
   const focusInput = () => {
+    if (window.getSelection()?.toString()) return;
     terminalInputRef.current?.focus();
   };
 
@@ -24,8 +28,8 @@ export default function HackerTerminal({
     >
       <div className="hacker-terminal-container">
         <div className="hacker-status-bar">
-          <span>nishchal@canon-breaker:~</span>
-          <span className="status-tags">[SESSION ACTIVE]</span>
+          <span>{shellIsRoot ? 'root@canon-breaker' : 'nishchal@canon-breaker'}</span>
+          <span className="status-tags">[{bloodStatus || 'SESSION ACTIVE'}]</span>
         </div>
 
         <div className="terminal-history-scroller" ref={terminalHistoryRef}>
@@ -33,7 +37,9 @@ export default function HackerTerminal({
             <div key={idx} className="history-item-group">
               {item.command !== null && (
                 <div className="history-command-line">
-                  <span className="terminal-prompt-text">nishchal@canon-breaker:~$ </span>
+                  <span className={`terminal-prompt-text ${item.prompt?.startsWith('root@') ? 'root-prompt' : ''}`}>
+                    {item.prompt || 'nishchal@canon-breaker:~$ '}
+                  </span>
                   <span className="history-command-text">{item.command}</span>
                 </div>
               )}
@@ -48,7 +54,9 @@ export default function HackerTerminal({
           {!exitingTerminal && (
             <>
               <div className="terminal-input-row">
-                <span className="terminal-prompt-text">nishchal@canon-breaker:~$ </span>
+                <span className={`terminal-prompt-text ${shellIsRoot ? 'root-prompt' : ''}`}>
+                  {shellPrompt}
+                </span>
                 <div className="terminal-input-container">
                   <span className="terminal-typed-text">{hackerInput.slice(0, cursorPos)}</span>
                   <span className="terminal-cursor-block">
@@ -88,6 +96,7 @@ export default function HackerTerminal({
                         setCursorPos(terminalInputRef.current.selectionStart);
                       }
                     }}
+                    aria-label="Terminal command input"
                     autoFocus
                     autoComplete="off"
                     autoCorrect="off"
