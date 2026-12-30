@@ -1,122 +1,157 @@
+import { ServerIcon, ShieldIcon, WifiWaveIcon, CodeGlyphIcon, TerminalGlyphIcon } from './EditorialSVGs';
+
+const LANGUAGES = ['Python', 'C++', 'Bash'];
+
+const BACKEND_APIS = [
+  'FastAPI',
+  'Flask',
+  'REST APIs',
+  'Odoo 15',
+  'ORM & HTTP Controllers',
+  'SQLAlchemy',
+  'Flask-Login',
+  'Flask-WTF',
+];
+
+const DATABASES_PLATFORMS = [
+  'PostgreSQL',
+  'SQLite',
+  'Ubuntu',
+  'Git',
+  'GitHub',
+  'Postman',
+  'OverTheWire Bandit (Lvl 12+)',
+];
+
+const SECURITY_TOOLS = [
+  'Burp Suite',
+  'nmap',
+  'Wireshark',
+  'Metasploit',
+  'Kali Linux',
+  'Aircrack-ng',
+  'Wifite2',
+  'Discord Webhooks',
+];
+
+const CONCEPTS = [
+  'Web App Penetration Testing',
+  'SQL Injection (SQLi) Testing',
+  'Stored XSS Testing',
+  'Multi-Company / Token Isolation',
+  'Vulnerability Reporting',
+  'WPA2 Handshake Capture',
+  'WPS PIN Attacks',
+  'Dictionary Attacks',
+  'Input Validation',
+  'Parameterized Queries',
+  'Regex Rules Engines',
+];
+
 export default function SkillsSection() {
   return (
     <section id="skills" className="dev-section bg-deep-section">
       <div className="dev-section-inner">
-        <div className="skills-container">
-          <div className="skills-header">
-            <span className="section-label">02 / SKILLS</span>
-            <h2 className="section-headline">What I work with</h2>
+        <div className="skills-header">
+          <span className="section-label">02 / Skills</span>
+          <h2 className="section-headline">Technical stack &amp; security craft</h2>
+        </div>
+
+        {/* Balanced Bento Grid — zero empty gaps on desktop, tablet, and mobile */}
+        <div className="skills-bento">
+          {/* Top Row: 3 equal-height core engineering cards */}
+          <div className="skills-bento-row-3">
+            <article className="bento-card interactive">
+              <div className="bento-card-head">
+                <span className="bento-card-title heading-with-icon-sm">
+                  <CodeGlyphIcon />
+                  <span>Languages</span>
+                </span>
+                <span className="bento-count">{LANGUAGES.length}</span>
+              </div>
+              <div className="bento-pills">
+                {LANGUAGES.map((item) => (
+                  <span key={item} className="pill">{item}</span>
+                ))}
+              </div>
+              <p className="bento-note">
+                Daily drivers for backend APIs, offensive scripting, and Linux automation.
+              </p>
+            </article>
+
+            <article className="bento-card interactive">
+              <div className="bento-card-head">
+                <span className="bento-card-title heading-with-icon-sm">
+                  <ServerIcon />
+                  <span>Backend &amp; APIs</span>
+                </span>
+                <span className="bento-count">{BACKEND_APIS.length}</span>
+              </div>
+              <div className="bento-pills">
+                {BACKEND_APIS.map((item) => (
+                  <span key={item} className="pill">{item}</span>
+                ))}
+              </div>
+              <p className="bento-note">
+                Production Odoo 15 modules, multi-company isolation, and Flask CRUD/auth apps.
+              </p>
+            </article>
+
+            <article className="bento-card interactive">
+              <div className="bento-card-head">
+                <span className="bento-card-title heading-with-icon-sm">
+                  <TerminalGlyphIcon />
+                  <span>Databases &amp; Platforms</span>
+                </span>
+                <span className="bento-count">{DATABASES_PLATFORMS.length}</span>
+              </div>
+              <div className="bento-pills">
+                {DATABASES_PLATFORMS.map((item) => (
+                  <span key={item} className="pill">{item}</span>
+                ))}
+              </div>
+              <p className="bento-note">
+                Relational schema design, parameterized queries, and Linux workflows.
+              </p>
+            </article>
           </div>
-          
-          <div className="skills-content">
-            {/* DEV SIDE */}
-            <div className="skills-dev">
-              <h3>Development</h3>
-              
-              {/* TIER 1: PRODUCTION-READY */}
-              <div className="skill-tier">
-                <span className="tier-label">Production-Ready</span>
-                <div className="skill-pills">
-                  <span className="pill">Python</span>
-                  <span className="pill">FastAPI</span>
-                  <span className="pill">REST APIs</span>
-                  <span className="pill">PostgreSQL</span>
-                  <span className="pill">Git</span>
-                </div>
-                <p className="tier-description">
-                  Built production systems at Dreamsoft4u. Odoo 15 REST API module, 
-                  HTTP controllers, ORM queries, JSON pipelines. Real internship work.
-                </p>
+
+          {/* Bottom Row: 2 wide balanced security cards */}
+          <div className="skills-bento-row-2">
+            <article className="bento-card bento-card-security interactive">
+              <div className="bento-card-head">
+                <span className="bento-card-title heading-with-icon-sm">
+                  <WifiWaveIcon />
+                  <span>Security &amp; Wireless Tools</span>
+                </span>
+                <span className="bento-count">{SECURITY_TOOLS.length}</span>
               </div>
-              
-              {/* TIER 2: COMPETENT */}
-              <div className="skill-tier">
-                <span className="tier-label">Competent</span>
-                <div className="skill-pills">
-                  <span className="pill">Flask</span>
-                  <span className="pill">Odoo 15 ERP</span>
-                  <span className="pill">Docker</span>
-                  <span className="pill">Linux/Ubuntu</span>
-                  <span className="pill">SQLite</span>
-                </div>
-                <p className="tier-description">
-                  Used in projects and internships. Can build, deploy, and debug. 
-                  Not day-to-day but confident when needed.
-                </p>
+              <div className="bento-pills">
+                {SECURITY_TOOLS.map((item) => (
+                  <span key={item} className="pill bento-pill-sec">{item}</span>
+                ))}
               </div>
-              
-              {/* TIER 3: FAMILIAR */}
-              <div className="skill-tier">
-                <span className="tier-label">Familiar</span>
-                <div className="skill-pills">
-                  <span className="pill">JavaScript</span>
-                  <span className="pill">React</span>
-                  <span className="pill">HTML/CSS</span>
-                </div>
-                <p className="tier-description">
-                  Building frontend. Good foundation, expanding capability. 
-                  WriteBlog project and portfolio itself show working knowledge.
-                </p>
+              <p className="bento-note">
+                Hands-on web VAPT, packet inspection, authorized WPA2/WPS wireless labs, and real-time SIEM alerting.
+              </p>
+            </article>
+
+            <article className="bento-card bento-card-concepts interactive">
+              <div className="bento-card-head">
+                <span className="bento-card-title heading-with-icon-sm">
+                  <ShieldIcon />
+                  <span>Core Concepts</span>
+                </span>
+                <span className="bento-count">{CONCEPTS.length}</span>
               </div>
-            </div>
-            
-            {/* CYBER SIDE */}
-            <div className="skills-cyber">
-              <h3>Cybersecurity</h3>
-              
-              {/* TIER 1: HANDS-ON */}
-              <div className="skill-tier">
-                <span className="tier-label">Hands-On</span>
-                <div className="skill-items">
-                  <div className="skill-item">
-                    <span className="skill-name">Log Monitoring & Detection</span>
-                    <span className="skill-note">Built AegisGuard — real-time SIEM monitoring SSH brute-force, SQL injection patterns</span>
-                  </div>
-                  <div className="skill-item">
-                    <span className="skill-name">CVE Research & Tracking</span>
-                    <span className="skill-note">IntelScope-Pulse dashboard — NVD API, severity analysis, threat intelligence</span>
-                  </div>
-                  <div className="skill-item">
-                    <span className="skill-name">Linux Security Fundamentals</span>
-                    <span className="skill-note">OverTheWire Bandit Level 12+ — file permissions, privilege escalation, bash scripting</span>
-                  </div>
-                </div>
+              <div className="bento-concept-grid">
+                {CONCEPTS.map((concept) => (
+                  <span key={concept} className="bento-concept-item">
+                    {concept}
+                  </span>
+                ))}
               </div>
-              
-              {/* TIER 2: LEARNING ACTIVELY */}
-              <div className="skill-tier">
-                <span className="tier-label">Learning (Active)</span>
-                <div className="skill-items">
-                  <div className="skill-item">
-                    <span className="skill-name">Web Application Security</span>
-                    <span className="skill-note">TryHackMe CS101 — OWASP Top 10, SQLi, XSS, authentication bypasses</span>
-                  </div>
-                  <div className="skill-item">
-                    <span className="skill-name">Network Analysis</span>
-                    <span className="skill-note">Concepts: TCP/IP, routing, traffic analysis. Lab environment practice.</span>
-                  </div>
-                  <div className="skill-item">
-                    <span className="skill-name">Pentesting Methodology</span>
-                    <span className="skill-note">Reconnaissance, enumeration, exploitation patterns. Early stage, building foundation.</span>
-                  </div>
-                </div>
-              </div>
-              
-              {/* TIER 3: PATHWAY */}
-              <div className="skill-tier">
-                <span className="tier-label">Certification Roadmap</span>
-                <div className="skill-items">
-                  <div className="skill-item">
-                    <span className="skill-name">Google Cybersecurity Certificate</span>
-                    <span className="skill-note">✓ Completed August 2025 — ID: LGYP4646QM36</span>
-                  </div>
-                  <div className="skill-item">
-                    <span className="skill-name">eJPT → OSCP Pathway</span>
-                    <span className="skill-note">Next: Junior Penetration Tester (eJPT), then build toward OSCP</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            </article>
           </div>
         </div>
       </div>

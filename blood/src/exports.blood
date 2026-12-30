@@ -1,0 +1,112 @@
+namespace portfolio
+
+/// Lookup static portfolio payload by key (`greeting_name`, `greeting_figure`, `commands`, `blood`).
+pub fn data_by_key(key: str) -> str {
+    match key {
+        "greeting_name" => greeting_name(),
+        "greeting_figure" => greeting_figure(),
+        "blood" => blood_info_text(),
+        "commands" => {
+            let cmds = terminal_commands()
+            let buf = std.bytes.Bytes.new()
+            push_json_str_array(mut buf, cmds.view_of())
+            buf.to_str() catch { std.Malformed { .. } => "[]" }
+        }
+        _ => "",
+    }
+}
+
+// ── Freestanding wasm32 C-ABI exports (zero imports, zero `unsafe`) ────────────────────────────
+
+pub const VERSION_TAG: u32 = 0x424c_0028
+
+@export("b_portfolio_version")
+pub fn b_portfolio_version() -> u32 {
+    VERSION_TAG
+}
+
+@export("b_portfolio_exec")
+pub fn b_portfolio_exec(cmd: [u8], seed: u32, mut out: [u8]) -> u32 {
+    let text = exec_command_json(decode_arg(cmd), seed.to_u64())
+    write_out(text, mut out)
+}
+
+@export("b_portfolio_shell")
+pub fn b_portfolio_shell(
+    cmd: [u8],
+    cwd: [u8],
+    prev_cwd: [u8],
+    is_root: u32,
+    seed: u32,
+    mut out: [u8],
+) -> u32 {
+    let text = exec_shell_json(
+        decode_arg(cmd),
+        decode_arg(cwd),
+        decode_arg(prev_cwd),
+        is_root != 0u32,
+        seed.to_u64(),
+    )
+    write_out(text, mut out)
+}
+
+@export("b_portfolio_tab")
+pub fn b_portfolio_tab(prefix: [u8], mut out: [u8]) -> u32 {
+    let text = autocomplete_json(decode_arg(prefix))
+    write_out(text, mut out)
+}
+
+@export("b_portfolio_tab_shell")
+pub fn b_portfolio_tab_shell(cwd: [u8], input: [u8], is_root: u32, mut out: [u8]) -> u32 {
+    let text = autocomplete_shell_json(decode_arg(cwd), decode_arg(input), is_root != 0u32)
+    write_out(text, mut out)
+}
+
+@export("b_portfolio_aegis")
+pub fn b_portfolio_aegis(kind: [u8], ts: [u8], mut out: [u8]) -> u32 {
+    let text = aegis_simulate_json(decode_arg(kind), decode_arg(ts))
+    write_out(text, mut out)
+}
+
+@export("b_portfolio_cve")
+pub fn b_portfolio_cve(cve_id: [u8], seed: u32, mut out: [u8]) -> u32 {
+    let text = cve_entry_json(decode_arg(cve_id), seed.to_u64())
+    write_out(text, mut out)
+}
+
+@export("b_portfolio_docker")
+pub fn b_portfolio_docker(ts: [u8], mut out: [u8]) -> u32 {
+    let text = docker_rebuild_json(decode_arg(ts))
+    write_out(text, mut out)
+}
+
+@export("b_portfolio_data")
+pub fn b_portfolio_data(key: [u8], mut out: [u8]) -> u32 {
+    let text = data_by_key(decode_arg(key))
+    write_out(text, mut out)
+}
+
+@export("b_portfolio_maskon")
+pub fn b_portfolio_maskon(buf: [u8]) -> u32 {
+    if is_maskon_trigger(decode_arg(buf)) { 1u32 } else { 0u32 }
+}
+
+/// Keep-alive anchor for `--cdylib` builds so every `@export` symbol is retained.
+@export("b_portfolio_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == VERSION_TAG {
+        let one: [u8; 1] = ['a']
+        let scratch: [u8; 16] = [0u8; 16]
+        let _ = b_portfolio_version()
+        let _ = b_portfolio_exec(one, 0u32, mut scratch)
+        let _ = b_portfolio_shell(one, one, one, 0u32, 0u32, mut scratch)
+        let _ = b_portfolio_tab(one, mut scratch)
+        let _ = b_portfolio_tab_shell(one, one, 0u32, mut scratch)
+        let _ = b_portfolio_aegis(one, one, mut scratch)
+        let _ = b_portfolio_cve(one, 0u32, mut scratch)
+        let _ = b_portfolio_docker(one, mut scratch)
+        let _ = b_portfolio_data(one, mut scratch)
+        let _ = b_portfolio_maskon(one)
+    }
+    VERSION_TAG
+}

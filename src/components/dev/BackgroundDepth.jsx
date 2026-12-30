@@ -10,33 +10,36 @@ export default function BackgroundDepth() {
   const layerGlowRef = useRef(null);
 
   useEffect(() => {
-    // Parallax animation for grid and glow layers on scroll
-    const gridEl = layerGridRef.current;
-    const glowEl = layerGlowRef.current;
+    const ctx = gsap.context(() => {
+      const gridEl = layerGridRef.current;
+      const glowEl = layerGlowRef.current;
 
-    if (gridEl && glowEl) {
-      gsap.to(gridEl, {
-        y: '-10vh',
-        ease: 'none',
-        scrollTrigger: {
-          trigger: document.body,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: 1.5,
-        }
-      });
+      if (gridEl && glowEl) {
+        gsap.to(gridEl, {
+          y: '-10vh',
+          ease: 'none',
+          scrollTrigger: {
+            trigger: document.body,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 1.5,
+          }
+        });
 
-      gsap.to(glowEl, {
-        y: '-18vh',
-        ease: 'none',
-        scrollTrigger: {
-          trigger: document.body,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: 2,
-        }
-      });
-    }
+        gsap.to(glowEl, {
+          y: '-18vh',
+          ease: 'none',
+          scrollTrigger: {
+            trigger: document.body,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 2,
+          }
+        });
+      }
+    }, containerRef);
+
+    return () => ctx.revert();
   }, []);
 
   useEffect(() => {
@@ -69,28 +72,36 @@ export default function BackgroundDepth() {
       height = canvas.height = window.innerHeight;
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseleave', handleMouseLeave);
-    window.addEventListener('resize', handleResize);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    window.addEventListener('mouseleave', handleMouseLeave, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
 
-    // Dynamic color resolution based on active theme variables
-    const getThemeColor = () => {
+    // Cache theme color & light-mode flag via MutationObserver instead of polling per frame
+    let themeColor = '#E9C46A';
+    let lightTheme = true;
+    const syncTheme = () => {
       const el = document.querySelector('.hacker-portfolio-wrapper') || document.querySelector('.root-wrapper-theme');
       if (el) {
-        const primary = getComputedStyle(el).getPropertyValue('--hacker-accent') || getComputedStyle(el).getPropertyValue('--accent');
-        return primary.trim() || '#E9C46A';
+        const styles = getComputedStyle(el);
+        const primary = styles.getPropertyValue('--hacker-accent') || styles.getPropertyValue('--dev-accent');
+        themeColor = primary.trim() || '#E9C46A';
+      } else {
+        themeColor = '#E9C46A';
       }
-      return '#E9C46A';
-    };
-
-    // Helper to check if theme is light or dark
-    const isLightTheme = () => {
       const isDev = document.querySelector('.dev-mode-active') !== null;
-      if (isDev) {
-        return document.querySelector('.night-mode') === null;
-      }
-      return document.querySelector('.theme-light') !== null;
+      lightTheme = isDev ? document.querySelector('.night-mode') === null : document.querySelector('.theme-light') !== null;
     };
+    syncTheme();
+
+    const observer = new MutationObserver(syncTheme);
+    const rootEl = document.querySelector('.root-wrapper-theme');
+    if (rootEl) {
+      observer.observe(rootEl, { attributes: true, attributeFilter: ['class'] });
+    }
+    const devEl = document.querySelector('.dev-portfolio');
+    if (devEl) {
+      observer.observe(devEl, { attributes: true, attributeFilter: ['class'] });
+    }
 
     class Particle {
       constructor() {
@@ -109,69 +120,69 @@ export default function BackgroundDepth() {
         if (this.x < 0 || this.x > width) this.speedX *= -1;
         if (this.y < 0 || this.y > height) this.speedY *= -1;
       }
-
-      draw(color) {
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
 
     // Initialize particle pool based on screen size
-    const particleCount = Math.min(60, Math.floor((width * height) / 25000));
+    const particleCount = Math.min(48, Math.floor((width * height) / 28000));
     for (let i = 0; i < particleCount; i++) {
       particles.push(new Particle());
     }
 
+    const linkDistSq = 110 * 110;
+    const mouseDistSq = mouse.radius * mouse.radius;
+
     const animate = () => {
-      ctx.clearRect(0, 0, width, height);
-      const themeColor = getThemeColor();
-      const lightTheme = isLightTheme();
+      if (!document.hidden) {
+        ctx.clearRect(0, 0, width, height);
 
-      // Slow particle update & connection drawing loop
-      for (let i = 0; i < particles.length; i++) {
-        particles[i].update();
-        particles[i].draw(themeColor);
+        // Batch all particle fills into one path
+        ctx.fillStyle = themeColor;
+        ctx.globalAlpha = lightTheme ? 0.45 : 0.65;
+        ctx.beginPath();
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.update();
+          ctx.moveTo(p.x + p.size, p.y);
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        }
+        ctx.fill();
 
-        // Calculate proximity connections
-        for (let j = i + 1; j < particles.length; j++) {
-          const dx = particles[i].x - particles[j].x;
-          const dy = particles[i].y - particles[j].y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-
-          if (dist < 110) {
-            // Adjust line opacity dynamically
-            const alpha = (1 - dist / 110) * (lightTheme ? 0.08 : 0.15);
-            ctx.strokeStyle = themeColor;
-            ctx.lineWidth = 0.5;
-            ctx.globalAlpha = alpha;
-            ctx.beginPath();
-            ctx.moveTo(particles[i].x, particles[i].y);
-            ctx.lineTo(particles[j].x, particles[j].y);
-            ctx.stroke();
-            ctx.globalAlpha = 1.0;
+        // Batch particle proximity connections into a single stroke
+        ctx.strokeStyle = themeColor;
+        ctx.lineWidth = 0.5;
+        ctx.globalAlpha = lightTheme ? 0.06 : 0.12;
+        ctx.beginPath();
+        for (let i = 0; i < particles.length; i++) {
+          const pi = particles[i];
+          for (let j = i + 1; j < particles.length; j++) {
+            const pj = particles[j];
+            const dx = pi.x - pj.x;
+            const dy = pi.y - pj.y;
+            if (dx * dx + dy * dy < linkDistSq) {
+              ctx.moveTo(pi.x, pi.y);
+              ctx.lineTo(pj.x, pj.y);
+            }
           }
         }
+        ctx.stroke();
 
-        // Draw connections to cursor
+        // Batch cursor connections into a single stroke
         if (mouse.x !== null && mouse.y !== null) {
-          const dx = particles[i].x - mouse.x;
-          const dy = particles[i].y - mouse.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-
-          if (dist < mouse.radius) {
-            const alpha = (1 - dist / mouse.radius) * (lightTheme ? 0.15 : 0.25);
-            ctx.strokeStyle = themeColor;
-            ctx.lineWidth = 0.8;
-            ctx.globalAlpha = alpha;
-            ctx.beginPath();
-            ctx.moveTo(particles[i].x, particles[i].y);
-            ctx.lineTo(mouse.x, mouse.y);
-            ctx.stroke();
-            ctx.globalAlpha = 1.0;
+          ctx.lineWidth = 0.8;
+          ctx.globalAlpha = lightTheme ? 0.14 : 0.22;
+          ctx.beginPath();
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            const dx = p.x - mouse.x;
+            const dy = p.y - mouse.y;
+            if (dx * dx + dy * dy < mouseDistSq) {
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(mouse.x, mouse.y);
+            }
           }
+          ctx.stroke();
         }
+        ctx.globalAlpha = 1.0;
       }
 
       animationFrameId = requestAnimationFrame(animate);
@@ -180,6 +191,7 @@ export default function BackgroundDepth() {
     animate();
 
     return () => {
+      observer.disconnect();
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseleave', handleMouseLeave);
       window.removeEventListener('resize', handleResize);

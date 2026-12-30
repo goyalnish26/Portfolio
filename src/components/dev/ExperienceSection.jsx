@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
+import { VerifiedSealSVG, TrophyMarkSVG, CornerRegisterSVG } from './EditorialSVGs';
+
 gsap.registerPlugin(ScrollTrigger);
 
 export default function ExperienceSection() {
@@ -9,43 +11,42 @@ export default function ExperienceSection() {
   const lineRef = useRef(null);
 
   useEffect(() => {
-    // ScrollTrigger timeline for center progress line growth
-    const line = lineRef.current;
-    if (line) {
-      gsap.fromTo(line,
-        { scaleY: 0 },
-        {
-          scaleY: 1,
-          transformOrigin: 'top center',
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.experience-timeline',
-            start: 'top 40%',
-            end: 'bottom 60%',
-            scrub: true,
+    const ctx = gsap.context(() => {
+      // ScrollTrigger timeline for center progress line growth
+      const line = lineRef.current;
+      if (line) {
+        gsap.fromTo(
+          line,
+          { scaleY: 0 },
+          {
+            scaleY: 1,
+            transformOrigin: 'top center',
+            ease: 'none',
+            scrollTrigger: {
+              trigger: '.experience-timeline',
+              start: 'top 78%',
+              end: 'bottom 58%',
+              scrub: true,
+            }
           }
-        }
-      );
-    }
+        );
+      }
 
-    // Toggle viewport center focus class on milestones to scale/sharpen
-    const items = containerRef.current?.querySelectorAll('.timeline-item');
-    if (items && items.length) {
-      items.forEach((item) => {
-        gsap.to(item, {
-          scrollTrigger: {
+      // Toggle viewport center focus class on milestones to scale/sharpen
+      const items = containerRef.current?.querySelectorAll('.timeline-item');
+      if (items && items.length) {
+        items.forEach((item) => {
+          ScrollTrigger.create({
             trigger: item,
             start: 'top 55%',
             end: 'bottom 45%',
             toggleClass: 'timeline-focused',
-            onEnter: () => item.classList.add('timeline-focused'),
-            onLeave: () => item.classList.remove('timeline-focused'),
-            onEnterBack: () => item.classList.add('timeline-focused'),
-            onLeaveBack: () => item.classList.remove('timeline-focused'),
-          }
+          });
         });
-      });
-    }
+      }
+    }, containerRef);
+
+    return () => ctx.revert();
   }, []);
 
   return (
@@ -56,26 +57,51 @@ export default function ExperienceSection() {
 
         <div className="experience-timeline">
           {/* Vertical progress growth line */}
-          <div className="timeline-line" ref={lineRef} style={{ transformScale: 'scaleY(0)' }} />
+          <div className="timeline-line" ref={lineRef} style={{ transform: 'scaleY(0)' }} />
+
+          <div className="timeline-item">
+            <div className="timeline-dot"></div>
+            <div className="timeline-content">
+              <div className="timeline-header">
+                <h3 className="timeline-title">Junior Penetration Tester</h3>
+                <span className="timeline-date">Dec 2026 – Present</span>
+              </div>
+              <h4 className="timeline-org">CNV Consulting | Pune, India · Remote from Jaipur</h4>
+              <p className="timeline-desc">
+                Performed web application vulnerability assessments and penetration testing (including SQL
+                injection and stored XSS testing on gate management endpoints). Verified findings with
+                proof-of-concept payloads and delivered structured technical reports with remediation steps.
+              </p>
+              <div className="timeline-stack">
+                <span>Web Pentesting</span>
+                <span>SQLi</span>
+                <span>Stored XSS</span>
+                <span>PoC Payloads</span>
+                <span>Remediation Reports</span>
+              </div>
+            </div>
+          </div>
 
           <div className="timeline-item">
             <div className="timeline-dot"></div>
             <div className="timeline-content">
               <div className="timeline-header">
                 <h3 className="timeline-title">Backend Developer Intern</h3>
-                <span className="timeline-date">May 21, 2026 – Present</span>
+                <span className="timeline-date">May 2026 – July 2026</span>
               </div>
-              <h4 className="timeline-org">Dreamsoft4u Pvt. Ltd. | Jaipur, IN</h4>
+              <h4 className="timeline-org">Dreamsoft4u Pvt. Ltd. | Jaipur, India</h4>
               <p className="timeline-desc">
-                Building Odoo 15 REST API module integrating mobile app with Sales module.
-                Developing custom HTTP controllers, complex ORM queries, and JSON response pipelines.
+                Delivered REST API endpoints for Odoo 15&apos;s Sales module powering a companion mobile
+                application, in Python on PostgreSQL and Ubuntu. Wrote HTTP controllers and ORM queries
+                with input validation, parameterized query construction, and token and company isolation
+                logic (multi-company security) to prevent SQL injection.
               </p>
               <div className="timeline-stack">
                 <span>Python</span>
                 <span>Odoo 15</span>
                 <span>PostgreSQL</span>
                 <span>Ubuntu</span>
-                <span>Git</span>
+                <span>Multi-Company Security</span>
               </div>
             </div>
           </div>
@@ -85,20 +111,19 @@ export default function ExperienceSection() {
             <div className="timeline-content">
               <div className="timeline-header">
                 <h3 className="timeline-title">Python Developer Intern</h3>
-                <span className="timeline-date">Prior Experience</span>
+                <span className="timeline-date">Jun 2025 – Aug 2025</span>
               </div>
-              <h4 className="timeline-org">True Value Infosoft | Jaipur, IN</h4>
+              <h4 className="timeline-org">True Value Infosoft Pvt. Ltd. | Jaipur, India</h4>
               <p className="timeline-desc">
-                Developed Flask-based multi-user blog application with authentication, dashboard, CRUD functionality.
-                Implemented user dashboard, full CRUD functionalities for articles, and database mapping using SQLAlchemy.
-                Designed responsive Bootstrap templates and integrated SQLite database schemas.
+                Shipped WriteBlog, a multi-user Flask blog application with authentication and full CRUD
+                functionality using Flask-Login, SQLAlchemy, and Flask-WTF.
               </p>
               <div className="timeline-stack">
                 <span>Python</span>
                 <span>Flask</span>
+                <span>Flask-Login</span>
                 <span>SQLAlchemy</span>
-                <span>SQLite</span>
-                <span>Bootstrap</span>
+                <span>Flask-WTF</span>
               </div>
             </div>
           </div>
@@ -119,19 +144,56 @@ export default function ExperienceSection() {
           </div>
         </div>
 
+        {/* Achievements Sub-grid */}
+        <div className="achievements-section">
+          <h3 className="certs-headline heading-with-icon">
+            <TrophyMarkSVG />
+            <span>Achievements</span>
+          </h3>
+          <div className="achievements-grid">
+            <div className="achievement-card interactive">
+              <CornerRegisterSVG />
+              <div className="achievement-rank">Top 15% Global</div>
+              <h4 className="cert-title-playfair">TryHackMe</h4>
+              <div className="cert-meta">38 rooms completed · 5 badges · 132-day highest streak</div>
+            </div>
+            <div className="achievement-card interactive">
+              <CornerRegisterSVG />
+              <div className="achievement-rank">Level 12+</div>
+              <h4 className="cert-title-playfair">OverTheWire Bandit</h4>
+              <div className="cert-meta">Completed through Level 12 with documented solves</div>
+            </div>
+          </div>
+        </div>
+
         {/* Certifications Sub-grid */}
         <div className="certs-section">
-          <h3 className="certs-headline">Professional Certifications</h3>
+          <h3 className="certs-headline">Certifications</h3>
           <div className="certs-grid">
             <div className="cert-card cert-card-featured interactive">
-              <div className="cert-verified cert-verified-red">[VERIFIED] ✓</div>
+              <div className="cert-verified cert-verified-red heading-with-icon-sm">
+                <VerifiedSealSVG />
+                <span>Verified · Elite (62%)</span>
+              </div>
+              <h4 className="cert-title-playfair">Ethical Hacking</h4>
+              <div className="cert-meta">NPTEL, IIT Kharagpur · October 2026</div>
+            </div>
+
+            <div className="cert-card cert-card-featured interactive">
+              <div className="cert-verified cert-verified-red heading-with-icon-sm">
+                <VerifiedSealSVG />
+                <span>Verified</span>
+              </div>
               <h4 className="cert-title-playfair">Google Cybersecurity Certificate</h4>
               <div className="cert-meta">Google / Coursera · August 2025</div>
               <div className="cert-cred">Credential ID: LGYP4646QM36</div>
             </div>
 
             <div className="cert-card cert-card-featured interactive">
-              <div className="cert-verified cert-verified-red">[VERIFIED] ✓</div>
+              <div className="cert-verified cert-verified-red heading-with-icon-sm">
+                <VerifiedSealSVG />
+                <span>Verified</span>
+              </div>
               <h4 className="cert-title-playfair">Deloitte Australia — Cyber Job Simulation</h4>
               <div className="cert-meta">Forage · October 2025</div>
               <div className="cert-cred">Credential ID: 2LN74jKozspnmt3kh</div>
@@ -139,7 +201,10 @@ export default function ExperienceSection() {
             </div>
 
             <div className="cert-card interactive">
-              <div className="cert-verified cert-verified-gold">[VERIFIED] ✓</div>
+              <div className="cert-verified cert-verified-gold heading-with-icon-sm">
+                <VerifiedSealSVG />
+                <span>Verified</span>
+              </div>
               <h4 className="cert-title-playfair">J.P. Morgan Chase — Software Engineering</h4>
               <div className="cert-meta">Forage · October 2025</div>
               <div className="cert-cred">Credential ID: BvwC2Ge8oKbGSzgfr</div>
@@ -147,7 +212,10 @@ export default function ExperienceSection() {
             </div>
 
             <div className="cert-card interactive">
-              <div className="cert-verified cert-verified-gold">[VERIFIED] ✓</div>
+              <div className="cert-verified cert-verified-gold heading-with-icon-sm">
+                <VerifiedSealSVG />
+                <span>Verified</span>
+              </div>
               <h4 className="cert-title-playfair">PLC Programming &amp; Applications</h4>
               <div className="cert-meta">CSIR-CEERI · November 2024</div>
             </div>

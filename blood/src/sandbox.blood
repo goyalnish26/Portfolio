@@ -1,0 +1,95 @@
+namespace portfolio
+
+/// Simulate an attack against AegisGuard SIEM sandbox.
+/// Returns JSON: { "status": "THREAT_DETECTED", "logs": [ { "time": "...", "msg": "..." }, ... ] }
+pub fn aegis_simulate_json(kind: str, ts: str) -> str {
+    let mode = to_ascii_lower(kind.trim())
+    let msgs: Vec<str> = match mode {
+        "ssh" => [
+            "[ATTEMPT] SSH login failure from 198.51.100.12 (user root)",
+            "[ATTEMPT] SSH login failure from 198.51.100.12 (user admin)",
+            "[ATTEMPT] SSH login failure from 198.51.100.12 (user guest)",
+            "[ALERT] Brute force pattern detected (3 attempts / 5s)",
+            "[CRITICAL] AegisGuard deployed ban: Blocked 198.51.100.12",
+            "[DISPATCH] Discord webhook alert dispatched successfully",
+        ],
+        "sqli" => [
+            "[REQUEST] GET /api/user?id=1%20OR%201=1",
+            "[ALERT] Regex matched SQL injection: \"OR 1=1\"",
+            "[HIGH] Sanitized input: Decomposed command vectors",
+            "[SUCCESS] Dispatched intrusion details to SIEM archive",
+        ],
+        _ => [
+            "[INFO] Unknown attack vector — no rules triggered",
+        ],
+    }
+
+    let status = if mode == "ssh" || mode == "sqli" { "THREAT_DETECTED" } else { "NOMINAL" }
+    let buf = std.bytes.Bytes.new()
+    buf.push_str("{\"status\":")
+    push_json_str(mut buf, status)
+    buf.push_str(",\"logs\":[")
+    for i in 0..msgs.len() {
+        if i > 0 {
+            buf.push_byte(',')
+        }
+        buf.push_str("{\"time\":")
+        push_json_str(mut buf, ts)
+        buf.push_str(",\"msg\":")
+        push_json_str(mut buf, msgs[i])
+        buf.push_byte('}')
+    }
+    buf.push_str("]}")
+    buf.to_str() catch { std.Malformed { .. } => "{\"status\":\"NOMINAL\",\"logs\":[]}" }
+}
+
+/// Score a CVE ID for the IntelScope-Pulse watchlist simulator.
+/// Returns JSON: { "cve": "...", "score": "9.3", "severity": "CRITICAL", "status": "MONITORED" }
+pub fn cve_entry_json(raw_id: str, seed: u64) -> str {
+    let cve = to_ascii_upper(raw_id.trim())
+    if cve.len() == 0 {
+        return "{\"cve\":\"\",\"score\":\"\",\"severity\":\"\",\"status\":\"\"}"
+    }
+    let idx = seed % 5
+    let score = match idx {
+        0 => "6.5",
+        1 => "7.8",
+        2 => "8.2",
+        3 => "9.3",
+        _ => "4.2",
+    }
+    let severity = match idx {
+        3 => "CRITICAL",
+        1 | 2 => "HIGH",
+        _ => "MEDIUM",
+    }
+    let buf = std.bytes.Bytes.new()
+    buf.push_str("{\"cve\":")
+    push_json_str(mut buf, cve)
+    buf.push_str(",\"score\":")
+    push_json_str(mut buf, score)
+    buf.push_str(",\"severity\":")
+    push_json_str(mut buf, severity)
+    buf.push_str(",\"status\":\"MONITORED\"}")
+    buf.to_str() catch { std.Malformed { .. } => "{\"cve\":\"\",\"score\":\"\",\"severity\":\"\",\"status\":\"\"}" }
+}
+
+/// Generate WriteBlog Docker rebuild log lines as JSON array.
+pub fn docker_rebuild_json(ts: str) -> str {
+    let lines: Vec<str> = [
+        "[REBUILD] Triggered manual rebuild at $ts",
+        "Step 1/2 : RUN flask db upgrade",
+        "---> Running database seed migrations...",
+        "---> Table: posts seeded (12 articles)",
+        "---> Table: users seeded (2 roles: admin/guest)",
+        "[OK] Server restarted successfully",
+    ]
+    let buf = std.bytes.Bytes.new()
+    push_json_str_array(mut buf, lines.view_of())
+    buf.to_str() catch { std.Malformed { .. } => "[]" }
+}
+
+/// Check if a rolling key buffer triggers the "maskon" easter egg.
+pub fn is_maskon_trigger(buf: str) -> bool {
+    to_ascii_lower(buf).ends_with("maskon")
+}

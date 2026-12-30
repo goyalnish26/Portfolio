@@ -1,0 +1,112 @@
+namespace portfolio
+
+/// Copy UTF-8 string bytes into caller-provided `out` slice.
+/// Returns byte count written, or 0 if `out` is too small.
+pub fn write_out(text: str, mut out: [u8]) -> u32 {
+    let n = text.len()
+    if n > out.len() {
+        return 0
+    }
+    for i in 0..n {
+        out[i] = text.byte(i)
+    }
+    n.to_u32()
+}
+
+/// Append a JSON-escaped string (wrapped in double quotes) to `buf`.
+pub fn push_json_str(mut buf: std.bytes.Bytes, s: str) {
+    buf.push_byte('"')
+    let n = s.len()
+    for i in 0..n {
+        let b = s.byte(i)
+        if b == '"' {
+            buf.push_str("\\\"")
+        } else if b == '\\' {
+            buf.push_str("\\\\")
+        } else if b == '\n' {
+            buf.push_str("\\n")
+        } else if b == '\r' {
+            buf.push_str("\\r")
+        } else if b == '\t' {
+            buf.push_str("\\t")
+        } else if b < 0x20u8 {
+            // Skip other ASCII control bytes to keep JSON strictly valid.
+            buf.push_byte(' ')
+        } else {
+            buf.push_byte(b)
+        }
+    }
+    buf.push_byte('"')
+}
+
+/// Lowercase ASCII bytes of a string (leaves non-ASCII bytes intact).
+pub fn to_ascii_lower(s: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c >= 'A' && c <= 'Z' {
+            b.push_byte(c + 32)
+        } else {
+            b.push_byte(c)
+        }
+    }
+    b.to_str() catch { std.Malformed { .. } => "" }
+}
+
+/// Uppercase ASCII bytes of a string (leaves non-ASCII bytes intact).
+pub fn to_ascii_upper(s: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c >= 'a' && c <= 'z' {
+            b.push_byte(c - 32)
+        } else {
+            b.push_byte(c)
+        }
+    }
+    b.to_str() catch { std.Malformed { .. } => "" }
+}
+
+/// Safely decode a caller UTF-8 byte slice to an owned `str` (empty on invalid UTF-8).
+pub fn decode_arg(raw: [u8]) -> str {
+    std.text.from_utf8_slice(raw) catch { std.Malformed { .. } => "" }
+}
+
+/// Split string by ASCII whitespace, omitting empty segments.
+pub fn split_ws(s: str) -> Vec<str> {
+    let parts: Vec<str> = []
+    let cur = std.bytes.Bytes.new()
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
+            if cur.len() > 0 {
+                let word = cur.to_str() catch { std.Malformed { .. } => "" }
+                if word.len() > 0 {
+                    parts.push(word)
+                }
+                cur.clear()
+            }
+        } else {
+            cur.push_byte(c)
+        }
+    }
+    if cur.len() > 0 {
+        let word = cur.to_str() catch { std.Malformed { .. } => "" }
+        if word.len() > 0 {
+            parts.push(word)
+        }
+    }
+    parts
+}
+
+/// Build a JSON array of strings from a slice/vec.
+pub fn push_json_str_array(mut buf: std.bytes.Bytes, items: [str]) {
+    buf.push_byte('[')
+    for i in 0..items.len() {
+        if i > 0 {
+            buf.push_byte(',')
+        }
+        push_json_str(mut buf, items[i])
+    }
+    buf.push_byte(']')
+}

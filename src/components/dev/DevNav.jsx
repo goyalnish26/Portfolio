@@ -35,8 +35,9 @@ export default function DevNav({ scrolled, setMenuOpen, devNightMode, toggleDevN
           for (const sectionId of sections) {
             const el = document.getElementById(sectionId);
             if (el) {
-              const top = el.offsetTop;
-              const height = el.offsetHeight;
+              const rect = el.getBoundingClientRect();
+              const top = rect.top + window.scrollY;
+              const height = rect.height;
               if (scrollPosition >= top && scrollPosition < top + height) {
                 setActiveSection(sectionId);
                 break;
@@ -59,31 +60,41 @@ export default function DevNav({ scrolled, setMenuOpen, devNightMode, toggleDevN
     };
   }, []);
 
+  const scrollToTop = () => {
+    if (window.lenis) {
+      window.lenis.scrollTo(0);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleNavClick = (e, id) => {
     e.preventDefault();
+    const el = document.getElementById(id);
+    if (!el) return;
+
     setActiveSection(id);
     isScrollingRef.current = true;
 
     if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
 
-    const el = document.getElementById(id);
-    if (el) {
-      const offset = 80; // offset for the floating capsule
-      const bodyRect = document.body.getBoundingClientRect().top;
-      const elementRect = el.getBoundingClientRect().top;
-      const elementPosition = elementRect - bodyRect;
-      const offsetPosition = elementPosition - offset;
+    const offset = 80; // offset for the floating capsule
+    const elementPosition = el.getBoundingClientRect().top + window.scrollY;
+    const offsetPosition = elementPosition - offset;
 
+    if (window.lenis) {
+      window.lenis.scrollTo(offsetPosition);
+    } else {
       window.scrollTo({
         top: offsetPosition,
         behavior: 'smooth',
       });
-
-      // Release scroll block after smooth scroll is expected to end
-      scrollTimeoutRef.current = setTimeout(() => {
-        isScrollingRef.current = false;
-      }, 850);
     }
+
+    // Release scroll block after smooth scroll is expected to end
+    scrollTimeoutRef.current = setTimeout(() => {
+      isScrollingRef.current = false;
+    }, 850);
   };
 
   return (
@@ -93,7 +104,15 @@ export default function DevNav({ scrolled, setMenuOpen, devNightMode, toggleDevN
         <div
           className="nav-logo-capsule interactive"
           role="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          tabIndex={0}
+          aria-label="Scroll to top"
+          onClick={scrollToTop}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              scrollToTop();
+            }
+          }}
         >
           NG.
         </div>

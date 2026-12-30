@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { isBloodReady, bloodAegis, bloodCve, bloodDocker } from '../../wasm/bloodPortfolio';
+import { WifiWaveIcon } from './EditorialSVGs';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export default function ProjectsSection() {
   const containerRef = useRef(null);
   const cardRefs = useRef([]);
+  const aegisTimerRef = useRef(null);
 
   // AegisGuard attack simulation state
   const [aegisLogs, setAegisLogs] = useState([
@@ -38,90 +41,80 @@ export default function ProjectsSection() {
 
   // Projects stack scroll animation
   useEffect(() => {
-    const cards = cardRefs.current;
-    if (!cards || !cards.length) return;
+    const ctx = gsap.context(() => {
+      const cards = cardRefs.current;
+      if (!cards || !cards.length) return;
 
-    cards.forEach((card, index) => {
-      if (!card) return;
+      cards.forEach((card, index) => {
+        if (!card) return;
 
-      const isLast = index === cards.length - 1;
+        const isLast = index === cards.length - 1;
 
-      if (!isLast) {
-        // Pin & shrink card as the next one stacks over it
-        gsap.to(card, {
-          scale: 0.92,
-          yPercent: -10,
-          opacity: 0.5,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: cards[index + 1],
-            start: 'top 80%',
-            end: 'top 30%',
-            scrub: true,
-          }
-        });
-      }
-    });
+        if (!isLast) {
+          // Shrink & lift card as the next opaque card stacks over it (keep opacity: 1 so cards behind never bleed through)
+          gsap.to(card, {
+            scale: 0.94,
+            yPercent: -6,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: cards[index + 1],
+              start: 'top 80%',
+              end: 'top 30%',
+              scrub: true,
+            }
+          });
+        }
+      });
+    }, containerRef);
+
+    return () => {
+      ctx.revert();
+      if (aegisTimerRef.current) clearTimeout(aegisTimerRef.current);
+    };
   }, []);
 
-  // Simulates an attack on AegisGuard SIEM sandbox
+  // Simulates an attack on AegisGuard SIEM sandbox (via Blood WASM)
   const handleAegisAttack = (type) => {
-    setAegisStatus('THREAT_DETECTED');
     const time = new Date().toLocaleTimeString();
-
-    if (type === 'ssh') {
-      const logsToAppend = [
-        { time, msg: '[ATTEMPT] SSH login failure from 198.51.100.12 (user root)' },
-        { time, msg: '[ATTEMPT] SSH login failure from 198.51.100.12 (user admin)' },
-        { time, msg: '[ATTEMPT] SSH login failure from 198.51.100.12 (user guest)' },
-        { time, msg: '[ALERT] Brute force pattern detected (3 attempts / 5s)' },
-        { time, msg: '[CRITICAL] AegisGuard deployed ban: Blocked 198.51.100.12' },
-        { time, msg: '[DISPATCH] Discord webhook alert dispatched successfully' }
-      ];
-
-      setAegisLogs((prev) => [...prev, ...logsToAppend]);
-    } else if (type === 'sqli') {
-      const logsToAppend = [
-        { time, msg: '[REQUEST] GET /api/user?id=1%20OR%201=1' },
-        { time, msg: '[ALERT] Regex matched SQL injection: "OR 1=1"' },
-        { time, msg: '[HIGH] Sanitized input: Decomposed command vectors' },
-        { time, msg: '[SUCCESS] Dispatched intrusion details to SIEM archive' }
-      ];
-      setAegisLogs((prev) => [...prev, ...logsToAppend]);
+    if (aegisTimerRef.current) clearTimeout(aegisTimerRef.current);
+    if (isBloodReady()) {
+      const sim = bloodAegis(type, time);
+      setAegisStatus(sim.status || 'THREAT_DETECTED');
+      setAegisLogs((prev) => [...prev, ...(sim.logs || [])].slice(-80));
+      aegisTimerRef.current = setTimeout(() => setAegisStatus('NOMINAL'), 5000);
+      return;
     }
-
-    setTimeout(() => {
-      setAegisStatus('NOMINAL');
-    }, 5000);
+    setAegisStatus('THREAT_DETECTED');
+    setAegisLogs((prev) => [...prev, { time, msg: '[INFO] Blood WASM core loading...' }].slice(-80));
+    aegisTimerRef.current = setTimeout(() => setAegisStatus('NOMINAL'), 3000);
   };
 
-  // Adds a CVE search watchdog alert in IntelScope
+  // Adds a CVE search watchdog alert in IntelScope (via Blood WASM)
   const handleAddCve = (e) => {
     e.preventDefault();
     if (!newCve.trim()) return;
-
-    const scores = [6.5, 7.8, 8.2, 9.3, 4.2];
-    const score = scores[Math.floor(Math.random() * scores.length)];
-    const severity = score >= 9.0 ? 'CRITICAL' : score >= 7.0 ? 'HIGH' : 'MEDIUM';
-
-    setWatchlist((prev) => [
-      ...prev,
-      { cve: newCve.toUpperCase(), score, severity, status: 'MONITORED' }
-    ]);
+    const seed = Math.floor(Math.random() * 100000);
+    if (isBloodReady()) {
+      const entry = bloodCve(newCve, seed);
+      if (entry.cve) {
+        setWatchlist((prev) => [
+          ...prev,
+          { cve: entry.cve, score: Number(entry.score), severity: entry.severity, status: entry.status }
+        ]);
+      }
+      setNewCve('');
+      return;
+    }
     setNewCve('');
   };
 
-  // Simulates rebuild logs in WriteBlog
+  // Simulates rebuild logs in WriteBlog (via Blood WASM)
   const handleDockerRebuild = () => {
-    setDockerLogs((prev) => [
-      ...prev,
-      `[REBUILD] Triggered manual rebuild at ${new Date().toLocaleTimeString()}`,
-      'Step 1/2 : RUN flask db upgrade',
-      '---> Running database seed migrations...',
-      '---> Table: posts seeded (12 articles)',
-      '---> Table: users seeded (2 roles: admin/guest)',
-      '[OK] Server restarted successfully'
-    ]);
+    const time = new Date().toLocaleTimeString();
+    if (isBloodReady()) {
+      const lines = bloodDocker(time);
+      setDockerLogs((prev) => [...prev, ...lines].slice(-80));
+    }
   };
 
   return (
@@ -131,30 +124,95 @@ export default function ProjectsSection() {
         <h2 className="section-headline">Things I&apos;ve built</h2>
 
         <div className="projects-stacked-deck">
-          {/* Project 1: AegisGuard */}
+          {/* Project 0: Wireless Network Security Assessment (from latest resume) */}
           <div
             ref={(el) => (cardRefs.current[0] = el)}
-            className="project-stack-card p-card-aegis"
+            className="project-stack-card p-card-wireless"
           >
             <div className="project-card-glass">
-              <div className="project-sec-badge">[SEC] 🔴</div>
+              <div className="project-sec-badge">
+                <span className="sec-status-dot" aria-hidden="true" />
+                <span>SEC</span>
+              </div>
               <div className="project-grid-main">
                 <div className="project-info-side">
                   <div className="project-header">
-                    <span className="project-category project-category-sec">SIEM Security Platform</span>
+                    <span className="project-category project-category-sec heading-with-icon-sm">
+                      <WifiWaveIcon />
+                      <span>Wireless Security · 2026</span>
+                    </span>
+                    <h3 className="project-title">Wireless Network Security Assessment</h3>
+                  </div>
+                  <p className="project-desc">
+                    Authorized WPA2 and WPS attack lab: captured a WPA2 4-way handshake on an owned home
+                    network via client reauthentication and recovered the passphrase with a dictionary attack
+                    against rockyou.txt. Exploited a WPS-enabled router (authorized family network) to recover
+                    its passphrase directly, documenting root-cause analysis and mitigations on GitHub.
+                  </p>
+                  <div className="project-stack">
+                    <span>Kali Linux</span>
+                    <span>Aircrack-ng</span>
+                    <span>Wifite2</span>
+                    <span>WPA2 / WPS</span>
+                  </div>
+                  <div className="project-links">
+                    <a
+                      href="https://github.com/goyalnish26"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="project-link-btn interactive"
+                    >
+                      GitHub
+                    </a>
+                  </div>
+                </div>
+
+                <div className="project-preview-side">
+                  <div className="preview-terminal">
+                    <div className="preview-terminal-header">
+                      <span className="window-title">wireless-lab · writeup summary</span>
+                      <span className="status-badge NOMINAL">AUTHORIZED</span>
+                    </div>
+                    <div className="preview-terminal-body code-body">
+                      <div className="docker-log-row">[LAB 01] WPA2 4-way handshake capture</div>
+                      <div className="preview-log-row"><span className="log-time">step 1</span><span className="log-text">Forced client reauthentication on owned AP</span></div>
+                      <div className="preview-log-row"><span className="log-time">step 2</span><span className="log-text">Dictionary recovery via rockyou.txt</span></div>
+                      <div className="docker-log-row" style={{ marginTop: '0.5rem' }}>[LAB 02] WPS PIN attack</div>
+                      <div className="preview-log-row"><span className="log-time">step 1</span><span className="log-text">Identified WPS-enabled authorized router</span></div>
+                      <div className="preview-log-row"><span className="log-time">step 2</span><span className="log-text">Direct passphrase recovery + mitigation writeup</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Project 1: AegisGuard */}
+          <div
+            ref={(el) => (cardRefs.current[1] = el)}
+            className="project-stack-card p-card-aegis"
+          >
+            <div className="project-card-glass">
+              <div className="project-sec-badge">
+                <span className="sec-status-dot" aria-hidden="true" />
+                <span>SEC</span>
+              </div>
+              <div className="project-grid-main">
+                <div className="project-info-side">
+                  <div className="project-header">
+                    <span className="project-category project-category-sec">SIEM Security Platform · 2026</span>
                     <h3 className="project-title">AegisGuard</h3>
                   </div>
                   <p className="project-desc">
-                    Real-time security monitoring platform that tails auth and web access logs,
-                    detects SSH brute force attacks (5+ failed attempts from same IP in 60s window),
-                    SQL injection, XSS, and path traversal using a custom regex rules engine. Ships with
-                    a live attack simulator sandbox and Discord webhook alerts for High/Critical events.
+                    Extended an AI-scaffolded mini-SIEM by modifying its stateful regex-based rules engine
+                    to detect SSH brute-force attempts, and added real-time Discord webhook alerting for
+                    triggered detections.
                   </p>
                   <div className="project-stack">
-                    <span>Python</span>
                     <span>FastAPI</span>
                     <span>SQLite</span>
-                    <span>JavaScript</span>
+                    <span>Python</span>
+                    <span>Discord Webhooks</span>
                   </div>
                   <div className="project-links">
                     <a
@@ -197,12 +255,14 @@ export default function ProjectsSection() {
                     </div>
                     <div className="preview-terminal-actions">
                       <button
+                        type="button"
                         onClick={() => handleAegisAttack('ssh')}
                         className="sandbox-action-btn interactive"
                       >
                         Simulate SSH Brute Force
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleAegisAttack('sqli')}
                         className="sandbox-action-btn interactive"
                       >
@@ -217,27 +277,28 @@ export default function ProjectsSection() {
 
           {/* Project 2: IntelScope-Pulse */}
           <div
-            ref={(el) => (cardRefs.current[1] = el)}
+            ref={(el) => (cardRefs.current[2] = el)}
             className="project-stack-card p-card-intelscope"
           >
             <div className="project-card-glass">
-              <div className="project-sec-badge">[SEC] 🔴</div>
+              <div className="project-sec-badge">
+                <span className="sec-status-dot" aria-hidden="true" />
+                <span>SEC</span>
+              </div>
               <div className="project-grid-main">
                 <div className="project-info-side">
                   <div className="project-header">
-                    <span className="project-category project-category-sec">Threat Intelligence</span>
+                    <span className="project-category project-category-sec">Threat Intelligence · 2026</span>
                     <h3 className="project-title">IntelScope-Pulse</h3>
                   </div>
                   <p className="project-desc">
-                    Live threat intelligence dashboard pulling CVE data from NVD API with
-                    dynamic 90-day rolling windows, severity breakdown charts, and a persistent watchlist.
-                    Built for analysts who want actionable intel without the noise.
+                    Built a CVE threat-intelligence dashboard on Lovable that aggregates live data from
+                    the NVD API and security news feeds, with custom date-filtering to surface current CVEs.
                   </p>
                   <div className="project-stack">
-                    <span>React</span>
+                    <span>Lovable</span>
                     <span>NVD API</span>
-                    <span>Chart.js</span>
-                    <span>CSS Variables</span>
+                    <span>News Feeds</span>
                   </div>
                   <div className="project-links">
                     <a
@@ -278,7 +339,8 @@ export default function ProjectsSection() {
                     <form onSubmit={handleAddCve} className="preview-terminal-actions flex-actions">
                       <input
                         type="text"
-                        placeholder="e.g. CVE-2026-5830"
+                        aria-label="CVE identifier to monitor"
+                        placeholder="CVE-2026-5830"
                         value={newCve}
                         onChange={(e) => setNewCve(e.target.value)}
                         className="sandbox-input interactive"
@@ -295,7 +357,7 @@ export default function ProjectsSection() {
 
           {/* Project 3: WriteBlog */}
           <div
-            ref={(el) => (cardRefs.current[2] = el)}
+            ref={(el) => (cardRefs.current[3] = el)}
             className="project-stack-card p-card-writeblog"
           >
             <div className="project-card-glass">
@@ -306,16 +368,15 @@ export default function ProjectsSection() {
                     <h3 className="project-title">WriteBlog</h3>
                   </div>
                   <p className="project-desc">
-                    Polished Flask blogging platform with role-based auth (reader/author/admin),
-                    markdown editor with live preview, nested comments, likes, bookmarks, image uploads,
-                    admin analytics dashboard, rate-limited auth routes, and full Docker + CI support.
+                    Multi-user Flask blogging application with authentication and full CRUD functionality
+                    using Flask-Login, SQLAlchemy, and Flask-WTF.
                   </p>
                   <div className="project-stack">
                     <span>Python</span>
                     <span>Flask</span>
+                    <span>Flask-Login</span>
                     <span>SQLAlchemy</span>
-                    <span>Docker</span>
-                    <span>Bootstrap 5</span>
+                    <span>Flask-WTF</span>
                   </div>
                   <div className="project-links">
                     <a
@@ -344,6 +405,7 @@ export default function ProjectsSection() {
                     </div>
                     <div className="preview-terminal-actions">
                       <button
+                        type="button"
                         onClick={handleDockerRebuild}
                         className="sandbox-action-btn interactive"
                       >

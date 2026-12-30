@@ -15,6 +15,12 @@ export default function LivingSpider() {
   const mousePos = useRef({ x: 0, y: 0 });
   const followStartTime = useRef(null);
   const isAvoiding = useRef(false);
+  const activeRef = useRef(false);
+  const lastThreadRef = useRef({ x: -1, y: -1 });
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
 
   useEffect(() => {
     // Check user preference for motion reduction
@@ -26,13 +32,13 @@ export default function LivingSpider() {
       mousePos.current.x = e.clientX;
       mousePos.current.y = e.clientY;
     };
-    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
 
     // Random Spawn Interval loop: 45-120 seconds
     const scheduleNextSpawn = () => {
       const delay = Math.floor(Math.random() * (120 - 45 + 1) + 45) * 1000;
       return setTimeout(() => {
-        if (!active) {
+        if (!activeRef.current) {
           spawnSpider();
         }
         spawnTimeout = scheduleNextSpawn();
@@ -70,7 +76,7 @@ export default function LivingSpider() {
       window.removeEventListener('mousemove', handleMouseMove);
       clearTimeout(spawnTimeout);
     };
-  }, [active]);
+  }, []);
 
   // Handles animation and coordinate tracking while the spider is active
   useEffect(() => {
@@ -189,13 +195,21 @@ export default function LivingSpider() {
       }
 
       // 3. Render position, rotation, and silk line coordinates
-      spider.style.transform = `translate3d(${posRef.current.x}px, ${posRef.current.y}px, 0) rotate(${angleRef.current}deg)`;
+      const cx = posRef.current.x;
+      const cy = posRef.current.y;
+      spider.style.transform = `translate3d(${cx}px, ${cy}px, 0) rotate(${angleRef.current}deg)`;
 
-      // Draw silk line extending from top window frame
-      thread.setAttribute('x1', posRef.current.x);
-      thread.setAttribute('y1', 0);
-      thread.setAttribute('x2', posRef.current.x);
-      thread.setAttribute('y2', posRef.current.y);
+      // Only mutate SVG thread attributes when position moved meaningfully
+      if (
+        Math.abs(cx - lastThreadRef.current.x) > 0.5 ||
+        Math.abs(cy - lastThreadRef.current.y) > 0.5
+      ) {
+        thread.setAttribute('x1', cx);
+        thread.setAttribute('x2', cx);
+        thread.setAttribute('y2', cy);
+        lastThreadRef.current.x = cx;
+        lastThreadRef.current.y = cy;
+      }
 
       rAF = requestAnimationFrame(updateSpider);
     };

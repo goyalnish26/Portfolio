@@ -311,6 +311,10 @@
   color: var(--hacker-text-dim);
   font-family: 'JetBrains Mono', monospace;
   font-weight: bold;
+  white-space: pre;
+}
+.terminal-prompt-text.root-prompt {
+  color: #e05a52;
 }
 .history-command-text {
   color: var(--hacker-text-bright);
@@ -497,6 +501,21 @@
 
 .hacker-portfolio-wrapper a:focus-visible {
   outline: 2px solid var(--hacker-accent);
+  outline-offset: 2px;
+}
+
+.terminal-history-scroller::-webkit-scrollbar {
+  width: 8px;
+}
+.terminal-history-scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+.terminal-history-scroller::-webkit-scrollbar-thumb {
+  background: rgba(192, 192, 192, 0.18);
+  border-radius: 4px;
+}
+.terminal-history-scroller::-webkit-scrollbar-thumb:hover {
+  background: rgba(192, 192, 192, 0.32);
 }
 
 /* Unmask Protocol Overlay — Terminal to Dev (Black) */
@@ -590,34 +609,29 @@
   }
 }
 
-/* CB350 Motorcycle Animation */
+/* CB350 Motorcycle Animation (GPU transform-only) */
 .cb350-bike {
   position: fixed;
   bottom: 2rem;
-  left: 100vw;
+  left: 0;
   font-size: 2.5rem;
   z-index: 9999;
   pointer-events: none;
+  will-change: transform;
   animation: rideScreen 2.5s linear forwards;
 }
 @keyframes rideScreen {
-  0% {
-    left: calc(100vw + 50px);
-    transform: translateY(0);
-  }
-  10% { transform: translateY(-4px); }
-  20% { transform: translateY(0); }
-  30% { transform: translateY(-4px); }
-  40% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-  60% { transform: translateY(0); }
-  70% { transform: translateY(-4px); }
-  80% { transform: translateY(0); }
-  90% { transform: translateY(-4px); }
-  100% {
-    left: -80px;
-    transform: translateY(0);
-  }
+  0% { transform: translate3d(calc(100vw + 50px), 0, 0); }
+  10% { transform: translate3d(88vw, -4px, 0); }
+  20% { transform: translate3d(76vw, 0, 0); }
+  30% { transform: translate3d(64vw, -4px, 0); }
+  40% { transform: translate3d(52vw, 0, 0); }
+  50% { transform: translate3d(40vw, -4px, 0); }
+  60% { transform: translate3d(28vw, 0, 0); }
+  70% { transform: translate3d(16vw, -4px, 0); }
+  80% { transform: translate3d(4vw, 0, 0); }
+  90% { transform: translate3d(-40px, -4px, 0); }
+  100% { transform: translate3d(-90px, 0, 0); }
 }
 
 /* Canon Rejected Ending Noir Overlay */
@@ -777,6 +791,7 @@
   }
   .hacker-terminal-container {
     height: 100vh;
+    height: 100dvh;
   }
   .terminal-history-scroller {
     padding: 3.5rem 1rem 1.5rem 1rem;

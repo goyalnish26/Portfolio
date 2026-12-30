@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 export default function AtmosphereManager({ devNightMode }) {
-  const [timeClass, setTimeClass] = useState(devNightMode ? 'time-night' : 'time-afternoon');
+  const timeClass = devNightMode ? 'time-night' : 'time-afternoon';
   const [isIdle, setIsIdle] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [lightningActive, setLightningActive] = useState(false);
   const [rainDroplets, setRainDroplets] = useState([]);
   const [shootingStar, setShootingStar] = useState(null); // null or { x, y }
 
+  const isIdleRef = useRef(false);
   const idleTimer = useRef(null);
+  const promptHideTimer = useRef(null);
   const lightningInterval = useRef(null);
+  const lightningOffTimer = useRef(null);
   const starInterval = useRef(null);
+  const starOffTimer = useRef(null);
   const rainInterval = useRef(null);
+  const rainStartTimer = useRef(null);
   const promptShownThisCycle = useRef(false);
-
-  // Sync timeClass to devNightMode prop (no automatic time detector)
-  useEffect(() => {
-    setTimeClass(devNightMode ? 'time-night' : 'time-afternoon');
-  }, [devNightMode]);
 
   // Sync class name to root-wrapper element
   useEffect(() => {
@@ -28,12 +28,13 @@ export default function AtmosphereManager({ devNightMode }) {
     }
   }, [timeClass]);
 
-  // Activity tracking and idle state manager
+  // Activity tracking and idle state manager (stable ref avoids self-resetting effect)
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const resetIdleTimer = () => {
-      if (isIdle) {
+      if (isIdleRef.current) {
+        isIdleRef.current = false;
         setIsIdle(false);
         setRainDroplets([]);
         promptShownThisCycle.current = false;
@@ -43,21 +44,23 @@ export default function AtmosphereManager({ devNightMode }) {
       if (idleTimer.current) clearTimeout(idleTimer.current);
 
       idleTimer.current = setTimeout(() => {
+        isIdleRef.current = true;
         setIsIdle(true);
         if (!prefersReducedMotion && !promptShownThisCycle.current) {
           setShowPrompt(true);
           promptShownThisCycle.current = true;
           // Hide alert prompt after 5 seconds
-          setTimeout(() => setShowPrompt(false), 5000);
+          if (promptHideTimer.current) clearTimeout(promptHideTimer.current);
+          promptHideTimer.current = setTimeout(() => setShowPrompt(false), 5000);
         }
       }, 120000); // 120 seconds of inactivity
     };
 
     // Listeners for user activity
-    window.addEventListener('mousemove', resetIdleTimer);
-    window.addEventListener('keydown', resetIdleTimer);
-    window.addEventListener('scroll', resetIdleTimer);
-    window.addEventListener('click', resetIdleTimer);
+    window.addEventListener('mousemove', resetIdleTimer, { passive: true });
+    window.addEventListener('keydown', resetIdleTimer, { passive: true });
+    window.addEventListener('scroll', resetIdleTimer, { passive: true });
+    window.addEventListener('click', resetIdleTimer, { passive: true });
 
     resetIdleTimer();
 
@@ -67,8 +70,9 @@ export default function AtmosphereManager({ devNightMode }) {
       window.removeEventListener('scroll', resetIdleTimer);
       window.removeEventListener('click', resetIdleTimer);
       if (idleTimer.current) clearTimeout(idleTimer.current);
+      if (promptHideTimer.current) clearTimeout(promptHideTimer.current);
     };
-  }, [isIdle]);
+  }, []);
 
   // Sync idle class name to wrapper element
   useEffect(() => {
@@ -93,7 +97,8 @@ export default function AtmosphereManager({ devNightMode }) {
     if (isIdle) {
       const triggerLightning = () => {
         setLightningActive(true);
-        setTimeout(() => setLightningActive(false), 300);
+        if (lightningOffTimer.current) clearTimeout(lightningOffTimer.current);
+        lightningOffTimer.current = setTimeout(() => setLightningActive(false), 300);
 
         // Schedule next flash: every 60s - 180s randomly
         const nextDelay = Math.random() * (180 - 60) + 60;
@@ -111,7 +116,8 @@ export default function AtmosphereManager({ devNightMode }) {
           y: Math.random() * 200 + 50
         });
 
-        setTimeout(() => setShootingStar(null), 1000);
+        if (starOffTimer.current) clearTimeout(starOffTimer.current);
+        starOffTimer.current = setTimeout(() => setShootingStar(null), 1000);
 
         const nextDelay = Math.random() * (300 - 120) + 120; // 2-5 minutes
         starInterval.current = setTimeout(triggerShootingStar, nextDelay * 1000);
@@ -139,30 +145,18 @@ export default function AtmosphereManager({ devNightMode }) {
         }, 15000);
       };
 
-      setTimeout(triggerRain, 30000);
+      rainStartTimer.current = setTimeout(triggerRain, 30000);
     }
 
     return () => {
       clearTimeout(lightningInterval.current);
+      clearTimeout(lightningOffTimer.current);
       clearTimeout(starInterval.current);
+      clearTimeout(starOffTimer.current);
+      clearTimeout(rainStartTimer.current);
       clearInterval(rainInterval.current);
     };
   }, [isIdle, timeClass]);
-
-  // Global cursor coordination (Glass reflections + lights)
-  useEffect(() => {
-    const handleGlobalMouseMove = (e) => {
-      const xPercent = (e.clientX / window.innerWidth) * 100;
-      const yPercent = (e.clientY / window.innerHeight) * 100;
-      document.documentElement.style.setProperty('--cursor-x', `${e.clientX}px`);
-      document.documentElement.style.setProperty('--cursor-y', `${e.clientY}px`);
-      document.documentElement.style.setProperty('--reflection-x', `${xPercent}%`);
-      document.documentElement.style.setProperty('--reflection-y', `${yPercent}%`);
-    };
-
-    window.addEventListener('mousemove', handleGlobalMouseMove);
-    return () => window.removeEventListener('mousemove', handleGlobalMouseMove);
-  }, []);
 
   return (
     <div className="atmosphere-container" aria-hidden="true">
