@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const PAD_X = 72;
 const PAD_Y = 56;
@@ -6,6 +7,8 @@ const PAD_Y = 56;
 export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
+  const introCanvasRef = useRef(null);
+  const [introActive, setIntroActive] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
@@ -28,7 +31,11 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
 
     let particles = [];
     let rafId = 0;
+    let startTimer = 0;
     let disposed = false;
+    let assembledOnce = false;
+    let isIntroRunning = false;
+    let introStartMs = 0;
     let logicalW = 0;
     let logicalH = 0;
     let firstColor = '#F5EDE0';
@@ -42,37 +49,114 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
       lastColor = cs.getPropertyValue('--dev-accent').trim() || '#E9C46A';
     };
 
-    const drawStatic = () => {
-      ctx.clearRect(0, 0, logicalW, logicalH);
-      ctx.fillStyle = firstColor;
-      ctx.beginPath();
+    const drawToCtx = (targetCtx, clearW, clearH, offsetX, offsetY) => {
+      targetCtx.clearRect(0, 0, clearW, clearH);
+      targetCtx.fillStyle = firstColor;
+      targetCtx.beginPath();
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        if (!p.isLast) ctx.rect(p.x, p.y, p.size, p.size);
+        if (!p.isLast) {
+          targetCtx.rect(p.x + offsetX, p.y + offsetY, p.size, p.size);
+        }
       }
-      ctx.fill();
+      targetCtx.fill();
 
-      ctx.fillStyle = lastColor;
-      ctx.beginPath();
+      targetCtx.fillStyle = lastColor;
+      targetCtx.beginPath();
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        if (p.isLast) ctx.rect(p.x, p.y, p.size, p.size);
+        if (p.isLast) {
+          targetCtx.rect(p.x + offsetX, p.y + offsetY, p.size, p.size);
+        }
       }
-      ctx.fill();
+      targetCtx.fill();
     };
 
-    const step = () => {
+    const spawnFromEdgeOrCorner = (vw, vh, idx) => {
+      const margin = 40 + Math.random() * 120;
+      const bucket = idx % 8;
+      // Cycle evenly through all 4 corners + all 4 edges for unmistakable full-screen convergence
+      switch (bucket) {
+        case 0: // Top-left corner
+          return { x: -margin + Math.random() * (vw * 0.18), y: -margin + Math.random() * (vh * 0.18) };
+        case 1: // Top-right corner
+          return { x: vw + margin - Math.random() * (vw * 0.18), y: -margin + Math.random() * (vh * 0.18) };
+        case 2: // Bottom-right corner
+          return { x: vw + margin - Math.random() * (vw * 0.18), y: vh + margin - Math.random() * (vh * 0.18) };
+        case 3: // Bottom-left corner
+          return { x: -margin + Math.random() * (vw * 0.18), y: vh + margin - Math.random() * (vh * 0.18) };
+        case 4: // Top edge
+          return { x: Math.random() * vw, y: -margin };
+        case 5: // Right edge
+          return { x: vw + margin, y: Math.random() * vh };
+        case 6: // Bottom edge
+          return { x: Math.random() * vw, y: vh + margin };
+        default: // Left edge
+          return { x: -margin, y: Math.random() * vh };
+      }
+    };
+
+    const stepIntro = (now) => {
       rafId = 0;
       if (disposed || document.hidden) return;
+      const introCanvas = introCanvasRef.current;
+      if (!introCanvas) {
+        isIntroRunning = false;
+        setIntroActive(false);
+        return;
+      }
+      const ictx = introCanvas.getContext('2d', { alpha: true });
+      if (!ictx) return;
 
-      ctx.clearRect(0, 0, logicalW, logicalH);
+      const wrapRect = wrap.getBoundingClientRect();
+      const elapsed = now - introStartMs;
+      let moving = false;
+
+      ictx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const localT = Math.max(0, Math.min(1, (elapsed - p.delay) / p.dur));
+        if (localT < 1) {
+          moving = true;
+        }
+        // Smooth cinematic quintic ease-out (fast launch off-screen, slow graceful lock-in)
+        const ease = 1 - Math.pow(1 - localT, 4.2);
+        const tx = wrapRect.left + p.gx;
+        const ty = wrapRect.top + p.gy;
+        // Subtle curved arc drift mid-flight that vanishes cleanly at ease = 1
+        const arc = Math.sin(localT * Math.PI) * p.curve;
+        p.x = p.sx + (tx - p.sx) * ease + p.arcNx * arc;
+        p.y = p.sy + (ty - p.sy) * ease + p.arcNy * arc;
+      }
+
+      drawToCtx(ictx, window.innerWidth, window.innerHeight, 0, 0);
+
+      if (moving) {
+        rafId = window.requestAnimationFrame(stepIntro);
+      } else {
+        // Snap every particle to exact local home coordinates and hand off to compact hover canvas
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x = p.ox;
+          p.y = p.oy;
+          p.vx = 0;
+          p.vy = 0;
+        }
+        isIntroRunning = false;
+        drawToCtx(ctx, logicalW, logicalH, 0, 0);
+        setIntroActive(false);
+      }
+    };
+
+    const stepHover = () => {
+      rafId = 0;
+      if (disposed || document.hidden || isIntroRunning) return;
+
       const radius = window.innerWidth < 768 ? 76 : 112;
       const rSq = radius * radius;
       let moving = false;
 
-      // Batch by color (only 2 fill() calls per frame even with 4,000+ particles!)
-      ctx.fillStyle = firstColor;
-      ctx.beginPath();
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         if (pointer.active) {
@@ -91,12 +175,12 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
 
         const hx = p.ox - p.x;
         const hy = p.oy - p.y;
-        p.vx = (p.vx + hx * 0.08) * 0.81;
-        p.vy = (p.vy + hy * 0.08) * 0.81;
+        p.vx = (p.vx + hx * 0.085) * 0.81;
+        p.vy = (p.vy + hy * 0.085) * 0.81;
         p.x += p.vx;
         p.y += p.vy;
 
-        if (Math.abs(hx) < 0.06 && Math.abs(hy) < 0.06 && Math.abs(p.vx) < 0.06 && Math.abs(p.vy) < 0.06) {
+        if (Math.abs(hx) < 0.08 && Math.abs(hy) < 0.08 && Math.abs(p.vx) < 0.08 && Math.abs(p.vy) < 0.08) {
           p.x = p.ox;
           p.y = p.oy;
           p.vx = 0;
@@ -104,39 +188,40 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
         } else {
           moving = true;
         }
-
-        if (!p.isLast) {
-          ctx.rect(p.x, p.y, p.size, p.size);
-        }
       }
-      ctx.fill();
 
-      ctx.fillStyle = lastColor;
-      ctx.beginPath();
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        if (p.isLast) {
-          ctx.rect(p.x, p.y, p.size, p.size);
-        }
-      }
-      ctx.fill();
+      drawToCtx(ctx, logicalW, logicalH, 0, 0);
 
       if (moving || pointer.active) {
-        rafId = window.requestAnimationFrame(step);
+        rafId = window.requestAnimationFrame(stepHover);
       }
     };
 
-    const wake = () => {
-      if (!rafId && !disposed) {
-        rafId = window.requestAnimationFrame(step);
+    const wakeHover = () => {
+      if (!rafId && !disposed && !isIntroRunning) {
+        rafId = window.requestAnimationFrame(stepHover);
       }
     };
 
-    const buildParticles = () => {
+    const sizeIntroCanvas = () => {
+      const introCanvas = introCanvasRef.current;
+      if (!introCanvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      introCanvas.width = Math.round(vw * dpr);
+      introCanvas.height = Math.round(vh * dpr);
+      introCanvas.style.width = `${vw}px`;
+      introCanvas.style.height = `${vh}px`;
+      const ictx = introCanvas.getContext('2d', { alpha: true });
+      if (ictx) ictx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const buildParticles = (runFullViewportIntro) => {
       readThemeColors();
       const vw = window.innerWidth;
+      const vh = window.innerHeight;
       const isSmall = vw < 768;
-      // Significantly bigger display heading!
       const fontSize = isSmall
         ? Math.round(Math.max(54, Math.min(72, vw * 0.165)))
         : Math.round(Math.max(88, Math.min(132, vw * 0.095)));
@@ -161,14 +246,12 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
       canvas.height = Math.round(logicalH * dpr);
       canvas.style.width = `${logicalW}px`;
       canvas.style.height = `${logicalH}px`;
-      wrap.style.height = `${textH}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Denser sampling (step = 2 -> ~2.25x more particles than before!)
-      const sampleStep = isSmall ? 2 : 2;
+      const sampleStep = 2;
       const dotSize = isSmall ? 1.5 : 1.7;
 
-      const sampleLine = (text, baselineY, isLast) => {
+      const sampleLine = (text, baselineY, isLast, seedOffset) => {
         off.width = textW;
         off.height = textH;
         octx.clearRect(0, 0, textW, textH);
@@ -178,15 +261,35 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
         octx.fillText(text, 2, baselineY);
         const img = octx.getImageData(0, 0, textW, textH).data;
         const pts = [];
+        let k = seedOffset;
         for (let y = 0; y < textH; y += sampleStep) {
           for (let x = 0; x < textW; x += sampleStep) {
             const alpha = img[(y * textW + x) * 4 + 3];
             if (alpha > 110) {
+              const ox = x + PAD_X;
+              const oy = y + PAD_Y;
+              const start = spawnFromEdgeOrCorner(vw, vh, k);
+              k += 1;
+              // Perpendicular curve vector so flight paths gracefully arc inward
+              const ddx = (vw * 0.3) - start.x;
+              const ddy = (vh * 0.35) - start.y;
+              const dlen = Math.hypot(ddx, ddy) || 1;
+              const arcSign = k % 2 === 0 ? 1 : -1;
               pts.push({
-                ox: x + PAD_X,
-                oy: y + PAD_Y,
-                x: x + PAD_X,
-                y: y + PAD_Y,
+                gx: x,
+                gy: y,
+                ox,
+                oy,
+                x: runFullViewportIntro ? start.x : ox,
+                y: runFullViewportIntro ? start.y : oy,
+                sx: start.x,
+                sy: start.y,
+                arcNx: -ddy / dlen,
+                arcNy: ddx / dlen,
+                curve: arcSign * (24 + Math.random() * 90),
+                // Slow, staggered arrival (~1.7s to 2.8s)
+                delay: Math.random() * 520,
+                dur: 1750 + Math.random() * 950,
                 vx: 0,
                 vy: 0,
                 size: dotSize,
@@ -199,33 +302,65 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
       };
 
       particles = [
-        ...sampleLine(first, 0, false),
-        ...sampleLine(last, lineHeight, true),
+        ...sampleLine(first, 0, false, 0),
+        ...sampleLine(last, lineHeight, true, 3),
       ];
 
-      drawStatic();
+      // Measure actual rendered particle bottom so subtitle NEVER overlaps
+      let maxOy = 0;
+      for (let i = 0; i < particles.length; i++) {
+        if (particles[i].oy > maxOy) maxOy = particles[i].oy;
+      }
+      const exactTextH = Math.ceil(maxOy - PAD_Y) + 12;
+      wrap.style.height = `${exactTextH}px`;
+      wrap.style.minHeight = `${exactTextH}px`;
+      wrap.style.flexShrink = '0';
+
+      if (runFullViewportIntro) {
+        isIntroRunning = true;
+        sizeIntroCanvas();
+        ctx.clearRect(0, 0, logicalW, logicalH);
+        clearTimeout(startTimer);
+        // Kick off just as the entry curtain lifts so every corner stream is visible
+        startTimer = window.setTimeout(() => {
+          if (disposed) return;
+          sizeIntroCanvas();
+          introStartMs = performance.now();
+          rafId = window.requestAnimationFrame(stepIntro);
+        }, 160);
+      } else {
+        drawToCtx(ctx, logicalW, logicalH, 0, 0);
+      }
     };
 
     const onPointerMove = (e) => {
+      if (isIntroRunning) return;
       const rect = canvas.getBoundingClientRect();
       pointer.x = e.clientX - rect.left;
       pointer.y = e.clientY - rect.top;
       pointer.active = true;
-      wake();
+      wakeHover();
     };
 
     const onPointerLeave = () => {
+      if (isIntroRunning) return;
       pointer.active = false;
       pointer.x = -9999;
       pointer.y = -9999;
-      wake();
+      wakeHover();
     };
 
     let resizeTimer = 0;
     const onResize = () => {
       clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
-        if (!disposed) buildParticles();
+        if (!disposed) {
+          if (isIntroRunning) {
+            sizeIntroCanvas();
+          } else {
+            buildParticles(false);
+          }
+        }
       }, 150);
     };
 
@@ -233,17 +368,24 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
     const rootWrap = wrap.closest('.root-wrapper-theme');
     const mo = new MutationObserver(() => {
       readThemeColors();
-      drawStatic();
+      if (!isIntroRunning) {
+        drawToCtx(ctx, logicalW, logicalH, 0, 0);
+      }
     });
     if (themeRoot) mo.observe(themeRoot, { attributes: true, attributeFilter: ['class'] });
     if (rootWrap && rootWrap !== themeRoot) mo.observe(rootWrap, { attributes: true, attributeFilter: ['class'] });
 
+    const init = () => {
+      if (disposed) return;
+      const shouldIntro = !assembledOnce;
+      assembledOnce = true;
+      buildParticles(shouldIntro);
+    };
+
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
-        if (!disposed) buildParticles();
-      });
+      document.fonts.ready.then(init);
     } else {
-      buildParticles();
+      init();
     }
 
     canvas.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -256,6 +398,7 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
       disposed = true;
       if (rafId) window.cancelAnimationFrame(rafId);
       clearTimeout(resizeTimer);
+      clearTimeout(startTimer);
       mo.disconnect();
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerdown', onPointerMove);
@@ -282,9 +425,29 @@ export default function ParticleName({ first = 'Nishchal', last = 'Goyal' }) {
       <canvas
         ref={canvasRef}
         className="hero-particle-canvas"
-        style={{ marginLeft: `-${PAD_X}px`, marginTop: `-${PAD_Y}px` }}
+        style={{
+          position: 'absolute',
+          left: `-${PAD_X}px`,
+          top: `-${PAD_Y}px`,
+          opacity: introActive ? 0 : 1,
+        }}
         aria-hidden="true"
       />
+      {introActive &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <canvas
+            ref={introCanvasRef}
+            aria-hidden="true"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 45,
+              pointerEvents: 'none',
+            }}
+          />,
+          document.body
+        )}
     </div>
   );
 }

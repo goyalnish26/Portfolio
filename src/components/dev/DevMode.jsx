@@ -17,8 +17,18 @@ import ContactSection from './ContactSection';
 import ScrollProgressBar from './ScrollProgressBar';
 import { SectionDividerSVG } from './EditorialSVGs';
 import { SignalWaveDividerSVG } from './ArtworkSVGs';
+import { useCardTilt3D } from '../../hooks/useCardTilt3D';
 
 gsap.registerPlugin(ScrollTrigger);
+
+const TILT_TARGETS = [
+  { selector: '.bento-card', maxDeg: 7.5, scale: 1.022 },
+  { selector: '.timeline-content', maxDeg: 4.5, scale: 1.012 },
+  { selector: '.achievement-card', maxDeg: 8, scale: 1.026 },
+  { selector: '.cert-card', maxDeg: 7, scale: 1.024 },
+  { selector: '.contact-box-glass', maxDeg: 3.5, scale: 1.01 },
+  { selector: '.project-card-glass', maxDeg: 2.2, scale: 1.006 },
+];
 
 export default function DevMode({
   scrolled,
@@ -34,6 +44,9 @@ export default function DevMode({
 }) {
   const rootRef = useRef(null);
   const menuScrollTimerRef = useRef(null);
+
+  // Zero-lag 3D perspective tilt + moving specular glare across ALL Dev Mode cards
+  useCardTilt3D(rootRef, TILT_TARGETS);
 
   // Sync Lenis smooth scroll with GSAP ScrollTrigger ticker
   useEffect(() => {
@@ -56,25 +69,103 @@ export default function DevMode({
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
-    // Smooth GPU-only staggered reveals for section heads & cards
+    // Awwwards-level GPU-only scroll choreography
     const ctx = gsap.context(() => {
-      const revealEls = rootRef.current?.querySelectorAll(
-        '.dev-section .section-headline, .dev-section .bento-card, .dev-section .cert-card, .dev-section .achievement-card'
-      );
-      revealEls?.forEach((el) => {
+      // 1. Editorial masked headline reveals
+      const headlines = rootRef.current?.querySelectorAll('.dev-section .section-headline');
+      headlines?.forEach((el) => {
         gsap.from(el, {
-          opacity: 0.4,
-          y: 18,
-          duration: 0.52,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
+          y: 26,
+          opacity: 0,
+          clipPath: 'inset(0% 0% 100% 0%)',
+          duration: 0.78,
+          ease: 'power4.out',
+          clearProps: 'transform,opacity,clipPath',
           scrollTrigger: {
             trigger: el,
-            start: 'top 98%',
+            start: 'top 92%',
             once: true,
           },
         });
       });
+
+      // 2. Staggered Bento / Achievement / Cert card entrances
+      const cardGroups = ['.skills-bento-row-3 .bento-card', '.skills-bento-row-2 .bento-card', '.achievements-grid .achievement-card', '.certs-grid .cert-card'];
+      cardGroups.forEach((sel) => {
+        const els = rootRef.current?.querySelectorAll(sel);
+        if (!els || !els.length) return;
+        gsap.from(els, {
+          y: 24,
+          opacity: 0.25,
+          scale: 0.97,
+          duration: 0.62,
+          stagger: 0.08,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity,scale',
+          scrollTrigger: {
+            trigger: els[0],
+            start: 'top 96%',
+            once: true,
+          },
+        });
+      });
+
+      // 3. Micro-stagger wave on Skills pills & concepts
+      const bentoCards = rootRef.current?.querySelectorAll('.bento-card');
+      bentoCards?.forEach((card) => {
+        const chips = card.querySelectorAll('.pill, .bento-concept-item');
+        if (!chips.length) return;
+        gsap.from(chips, {
+          y: 10,
+          opacity: 0,
+          duration: 0.42,
+          stagger: 0.025,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: card,
+            start: 'top 92%',
+            once: true,
+          },
+        });
+      });
+
+      // 4. Scrubbed oscilloscope waveform trace draw on SVG dividers
+      const wavePaths = rootRef.current?.querySelectorAll('.editorial-divider-svg path');
+      wavePaths?.forEach((path) => {
+        if (typeof path.getTotalLength !== 'function') return;
+        const len = path.getTotalLength();
+        path.style.strokeDasharray = `${len}`;
+        path.style.strokeDashoffset = `${len}`;
+        gsap.to(path, {
+          strokeDashoffset: 0,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: path.closest('.editorial-divider-wrap') || path,
+            start: 'top 92%',
+            end: 'top 42%',
+            scrub: true,
+          },
+        });
+      });
+
+      // 5. DualCraft diagram subtle reveal
+      const dualSvg = rootRef.current?.querySelector('.dual-craft-svg-wrap');
+      if (dualSvg) {
+        gsap.from(dualSvg, {
+          y: 18,
+          opacity: 0,
+          scale: 0.98,
+          duration: 0.72,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity,scale',
+          scrollTrigger: {
+            trigger: dualSvg,
+            start: 'top 92%',
+            once: true,
+          },
+        });
+      }
     }, rootRef);
 
     // Ensure ScrollTrigger measures after fonts & ParticleName resize settle

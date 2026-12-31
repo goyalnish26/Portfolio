@@ -694,9 +694,19 @@ function App() {
           aria-hidden="true"
         >
           <div className="curtain-mark">
-            <span className="curtain-glyph">{entryExpandingSide === 'dev' ? 'NG.' : '>_'}</span>
+            {entryExpandingSide === 'dev' ? (
+              <svg className="curtain-emblem" width="76" height="76" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+                <circle className="curtain-ring" cx="40" cy="40" r="34" stroke="#E9C46A" strokeWidth="1.2" strokeDasharray="6 6" />
+                <polygon className="curtain-diamond" points="40,14 66,40 40,66 14,40" stroke="#FDF5C0" strokeWidth="1.2" strokeOpacity="0.65" />
+                <polyline points="32,33 25,40 32,47" stroke="#E9C46A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <polyline points="48,33 55,40 48,47" stroke="#E9C46A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <line x1="43" y1="30" x2="37" y2="50" stroke="#FDF5C0" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            ) : (
+              <span className="curtain-glyph">&gt;_</span>
+            )}
             <span className="curtain-label">
-              {entryExpandingSide === 'dev' ? 'Loading developer workspace' : 'Initializing Earth-26 shell'}
+              {entryExpandingSide === 'dev' ? 'Assembling workspace' : 'Initializing Earth-26 shell'}
             </span>
           </div>
         </div>
