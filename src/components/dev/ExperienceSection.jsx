@@ -12,36 +12,70 @@ export default function ExperienceSection() {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
-      // ScrollTrigger timeline for center progress line growth
+      // ScrollTrigger timeline for center progress line growth + EXACT dot fill when line reaches each circle
       const line = lineRef.current;
+      const items = containerRef.current?.querySelectorAll('.timeline-item');
+      const dots = containerRef.current?.querySelectorAll('.timeline-dot');
       if (line) {
+        const syncDotsWithLine = () => {
+          if (!dots || !dots.length) return;
+          const lineRect = line.getBoundingClientRect();
+          const lineTipY = lineRect.bottom;
+          dots.forEach((dot) => {
+            const dotRect = dot.getBoundingClientRect();
+            const dotCenterY = dotRect.top + dotRect.height / 2;
+            if (lineTipY >= dotCenterY - 2) {
+              dot.classList.add('dot-filled');
+            } else {
+              dot.classList.remove('dot-filled');
+            }
+          });
+        };
+
         gsap.fromTo(
           line,
-          { scaleY: 0 },
+          { xPercent: -50, scaleY: 0 },
           {
+            xPercent: -50,
             scaleY: 1,
             transformOrigin: 'top center',
             ease: 'none',
+            onUpdate: syncDotsWithLine,
             scrollTrigger: {
               trigger: '.experience-timeline',
-              start: 'top 78%',
+              start: 'top 76%',
               end: 'bottom 58%',
               scrub: true,
+              onRefresh: syncDotsWithLine,
             }
           }
         );
       }
 
-      // Toggle viewport center focus class on milestones to scale/sharpen
-      const items = containerRef.current?.querySelectorAll('.timeline-item');
+      // Focus state + directional entrance on each milestone card
       if (items && items.length) {
         items.forEach((item) => {
           ScrollTrigger.create({
             trigger: item,
-            start: 'top 55%',
-            end: 'bottom 45%',
+            start: 'top 62%',
+            end: 'bottom 38%',
             toggleClass: 'timeline-focused',
           });
+          const card = item.querySelector('.timeline-content');
+          if (card) {
+            gsap.from(card, {
+              x: -22,
+              opacity: 0.3,
+              duration: 0.65,
+              ease: 'power3.out',
+              clearProps: 'x,opacity',
+              scrollTrigger: {
+                trigger: item,
+                start: 'top 88%',
+                once: true,
+              }
+            });
+          }
         });
       }
     }, containerRef);
@@ -56,8 +90,9 @@ export default function ExperienceSection() {
         <h2 className="section-headline">Where I&apos;ve worked</h2>
 
         <div className="experience-timeline">
-          {/* Vertical progress growth line */}
-          <div className="timeline-line" ref={lineRef} style={{ transform: 'scaleY(0)' }} />
+          {/* Dim background rail + bright growing progress line share exact 16px centerline */}
+          <div className="timeline-rail" aria-hidden="true" />
+          <div className="timeline-line" ref={lineRef} style={{ transform: 'translateX(-50%) scaleY(0)' }} aria-hidden="true" />
 
           <div className="timeline-item">
             <div className="timeline-dot"></div>

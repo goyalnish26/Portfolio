@@ -959,20 +959,38 @@
   border-color: var(--dev-accent-hover);
 }
 
-/* Experience Timeline */
+/* Experience Timeline — pixel-perfect 16px dead-center rail, progress line & dots */
 .experience-timeline {
   position: relative;
-  margin-left: 2rem;
-  padding-left: 2rem;
+  margin-left: 0;
+  padding-left: 3rem;
+}
+
+.timeline-rail {
+  position: absolute;
+  left: 16px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  transform: translateX(-50%);
+  background-color: rgba(233, 196, 106, 0.18);
+  border-radius: 99px;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .timeline-line {
   position: absolute;
-  left: 0;
-  top: 5px;
-  bottom: 5px;
+  left: 16px;
+  top: 10px;
+  bottom: 10px;
   width: 2px;
-  background-color: var(--dev-accent);
+  transform: translateX(-50%) scaleY(0);
+  transform-origin: top center;
+  background: linear-gradient(to bottom, var(--dev-accent), #f4d888);
+  border-radius: 99px;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .timeline-item {
@@ -982,20 +1000,34 @@
 
 .timeline-dot {
   position: absolute;
-  left: -2.35rem;
-  top: 6px;
-  width: 10px;
-  height: 10px;
+  left: calc(16px - 3rem);
+  top: 28px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
   border-radius: 50%;
   background-color: var(--dev-bg);
-  border: 3px solid var(--dev-accent);
+  border: 2px solid var(--dev-accent);
+  transform: translate(-50%, -50%) scale(1);
+  z-index: 2;
+  transition:
+    background-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timeline-dot.dot-filled {
+  background-color: var(--dev-accent);
+  transform: translate(-50%, -50%) scale(1.18);
+  box-shadow: 0 0 0 5px rgba(233, 196, 106, 0.2);
 }
 
 .timeline-content {
   background-color: var(--dev-card-bg);
   padding: 2.2rem;
-  border-radius: 4px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+  border-radius: 10px;
+  border: 1px solid rgba(233, 196, 106, 0.2);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.08);
 }
 
 .timeline-header {
@@ -3387,8 +3419,10 @@
 .hero-particle-wrap {
   position: relative;
   width: 100%;
-  max-width: 620px;
-  margin: 0 0 1.6rem 0;
+  max-width: 780px;
+  min-height: 240px;
+  margin: 0 0 1.8rem 0;
+  flex-shrink: 0;
   overflow: visible;
 }
 
@@ -3400,13 +3434,13 @@
 
 @media (max-width: 768px) {
   .hero-particle-wrap {
-    margin: 0 auto 1.2rem auto;
-    display: flex;
-    justify-content: center;
+    margin: 0 auto 1.4rem auto;
+    min-height: 150px;
   }
 
   .hero-particle-canvas {
-    margin-left: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%);
   }
 }
 
@@ -3623,4 +3657,295 @@
   .dual-craft-svg-wrap {
     padding: 0.75rem;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Hero Illustration Entrance Reveal (timed RIGHT AFTER curtain lifts!)
+   + Living Float + 3D Pointer Parallax Layer
+   -------------------------------------------------------------------------- */
+.hero-illustration-wrapper {
+  animation: heroPhotoReveal 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.72s both;
+}
+
+.hero-parallax-layer {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.hero-float-layer {
+  animation: heroLivingFloat 5.2s ease-in-out 2s infinite;
+}
+
+@keyframes heroPhotoReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(52px, 38px, 0) scale(0.84) rotate(2.4deg);
+    clip-path: inset(18% 0% 0% 0% round 22px);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    clip-path: inset(0% 0% 0% 0% round 0px);
+  }
+}
+
+@keyframes heroLivingFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(-0.55deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-illustration-wrapper,
+  .hero-float-layer {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Global 3D Perspective Card Tilt + Cursor-Tracking Specular Glare
+   -------------------------------------------------------------------------- */
+.bento-card,
+.timeline-content,
+.achievement-card,
+.cert-card,
+.contact-box-glass,
+.project-card-glass {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s ease,
+    box-shadow 0.35s ease,
+    background-color 0.3s ease;
+}
+
+.bento-card::after,
+.timeline-content::after,
+.achievement-card::after,
+.cert-card::after,
+.contact-box-glass::after,
+.project-card-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 3;
+  background: radial-gradient(
+    360px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(233, 196, 106, 0.16),
+    rgba(255, 255, 255, 0.06) 35%,
+    transparent 65%
+  );
+  transition: opacity 0.35s ease;
+}
+
+.bento-card.tilt3d-active,
+.timeline-content.tilt3d-active,
+.achievement-card.tilt3d-active,
+.cert-card.tilt3d-active,
+.contact-box-glass.tilt3d-active,
+.project-card-glass.tilt3d-active {
+  transition: transform 0.08s linear, border-color 0.2s ease, box-shadow 0.25s ease;
+  transform:
+    perspective(950px)
+    rotateX(var(--tilt-rx, 0deg))
+    rotateY(var(--tilt-ry, 0deg))
+    scale3d(var(--tilt-scale, 1.018), var(--tilt-scale, 1.018), 1);
+  box-shadow: 0 24px 52px -14px rgba(0, 0, 0, 0.36);
+}
+
+.bento-card.tilt3d-active::after,
+.timeline-content.tilt3d-active::after,
+.achievement-card.tilt3d-active::after,
+.cert-card.tilt3d-active::after,
+.contact-box-glass.tilt3d-active::after,
+.project-card-glass.tilt3d-active::after {
+  opacity: 1;
+}
+
+/* Ensure interactive elements inside tilted cards stay clickable above glare */
+.bento-card > *,
+.timeline-content > *,
+.achievement-card > *,
+.cert-card > *,
+.contact-box-glass > *,
+.project-card-glass > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Keep decorative corner SVG positioned properly on achievement cards */
+.achievement-card > .corner-register-svg {
+  position: absolute;
+}
+
+/* Subtle dot pulse on night mode & mobile center alignment guarantee */
+.dev-mode-active.night-mode .timeline-dot,
+.dev-portfolio.night-mode .timeline-dot {
+  background-color: #14100a;
+}
+
+.dev-mode-active.night-mode .timeline-dot.dot-filled,
+.dev-portfolio.night-mode .timeline-dot.dot-filled {
+  background-color: var(--dev-accent, #E9C46A);
+}
+
+@media (max-width: 768px) {
+  .experience-timeline {
+    padding-left: 2.4rem;
+  }
+  .timeline-rail,
+  .timeline-line {
+    left: 12px;
+  }
+  .timeline-dot {
+    left: calc(12px - 2.4rem);
+    width: 12px;
+    height: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-card.tilt3d-active,
+  .timeline-content.tilt3d-active,
+  .achievement-card.tilt3d-active,
+  .cert-card.tilt3d-active,
+  .contact-box-glass.tilt3d-active,
+  .project-card-glass.tilt3d-active {
+    transform: none !important;
+  }
+  .bento-card::after,
+  .timeline-content::after,
+  .achievement-card::after,
+  .cert-card::after,
+  .contact-box-glass::after,
+  .project-card-glass::after {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Enhanced Living Spider (articulated legs, cursor-tracking eyes, web burst, quips)
+   -------------------------------------------------------------------------- */
+.spider-creature {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 48px;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 95;
+}
+
+.spider-back-mark {
+  fill: var(--dev-accent, #E9C46A);
+  transition: fill 0.2s ease;
+}
+
+.spider-eye {
+  fill: #fdf5c0;
+  transition: fill 0.18s ease;
+}
+
+.spider-spooked .spider-back-mark,
+.spider-spooked .spider-eye {
+  fill: #e05a52;
+}
+
+.spider-sense-halo {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(224, 90, 82, 0.72);
+  pointer-events: none;
+  animation: spiderSenseRing 0.75s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes spiderSenseRing {
+  0% { transform: scale(0.75); opacity: 0.9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.spider-leg {
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  transform-origin: 50px 52px;
+}
+
+.spider-creature .leg-l1,
+.spider-creature .leg-r2,
+.spider-creature .leg-l3,
+.spider-creature .leg-r4 {
+  animation: spiderGaitA 0.55s ease-in-out infinite alternate;
+}
+
+.spider-creature .leg-r1,
+.spider-creature .leg-l2,
+.spider-creature .leg-r3,
+.spider-creature .leg-l4 {
+  animation: spiderGaitB 0.55s ease-in-out infinite alternate;
+}
+
+.spider-spooked .spider-leg {
+  animation-duration: 0.22s;
+}
+
+@keyframes spiderGaitA {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+
+@keyframes spiderGaitB {
+  from { transform: rotate(4deg); }
+  to { transform: rotate(-4deg); }
+}
+
+.spider-web-burst {
+  position: fixed;
+  width: 72px;
+  height: 72px;
+  transform: translate(-50%, -50%) scale(0.3);
+  pointer-events: none;
+  z-index: 96;
+  animation: webBurstPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes webBurstPop {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.45) rotate(22deg); }
+}
+
+.spider-quip-toast {
+  position: fixed;
+  z-index: 97;
+  pointer-events: none;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.74rem;
+  color: #FDF5C0;
+  background: rgba(20, 16, 10, 0.88);
+  border: 1px solid rgba(233, 196, 106, 0.45);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+  animation: spiderQuipIn 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes spiderQuipIn {
+  0% { opacity: 0; transform: translateY(8px) scale(0.92); }
+  12% { opacity: 1; transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(-6px) scale(1); }
+  100% { opacity: 0; transform: translateY(-14px) scale(0.96); }
 }

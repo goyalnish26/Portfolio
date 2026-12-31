@@ -13,6 +13,7 @@ export default function HeroSection({
 }) {
   const heroRef = useRef(null);
   const containerRef = useRef(null);
+  const parallaxRef = useRef(null);
   const tooltipTimerRef = useRef(null);
 
   useEffect(() => {
@@ -107,6 +108,73 @@ export default function HeroSection({
     };
   }, []);
 
+  // Zero-lag pointer parallax on the Hero illustration (pure rAF DOM transform, no re-renders)
+  useEffect(() => {
+    const hero = heroRef.current;
+    const target = parallaxRef.current;
+    if (!hero || !target) return;
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    let rafId = 0;
+    let tx = 0;
+    let ty = 0;
+    let rx = 0;
+    let ry = 0;
+    let cx = 0;
+    let cy = 0;
+    let crx = 0;
+    let cry = 0;
+
+    const tick = () => {
+      rafId = 0;
+      cx += (tx - cx) * 0.08;
+      cy += (ty - cy) * 0.08;
+      crx += (rx - crx) * 0.08;
+      cry += (ry - cry) * 0.08;
+      target.style.transform = `perspective(900px) translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0) rotateX(${crx.toFixed(2)}deg) rotateY(${cry.toFixed(2)}deg)`;
+      if (
+        Math.abs(tx - cx) > 0.08 ||
+        Math.abs(ty - cy) > 0.08 ||
+        Math.abs(rx - crx) > 0.03 ||
+        Math.abs(ry - cry) > 0.03
+      ) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const wake = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(tick);
+    };
+
+    const onMove = (e) => {
+      const rect = hero.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / (rect.width || 1) - 0.5;
+      const py = (e.clientY - rect.top) / (rect.height || 1) - 0.5;
+      tx = px * 22;
+      ty = py * 14;
+      rx = -py * 5;
+      ry = px * 6;
+      wake();
+    };
+
+    const onLeave = () => {
+      tx = 0;
+      ty = 0;
+      rx = 0;
+      ry = 0;
+      wake();
+    };
+
+    hero.addEventListener('pointermove', onMove, { passive: true });
+    hero.addEventListener('pointerleave', onLeave, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      hero.removeEventListener('pointermove', onMove);
+      hero.removeEventListener('pointerleave', onLeave);
+    };
+  }, []);
+
   const triggerSpiderTooltip = () => {
     setSpiderWebTooltip(true);
     if (tooltipTimerRef.current) clearTimeout(tooltipTimerRef.current);
@@ -159,13 +227,17 @@ export default function HeroSection({
           </div>
           <div className="hero-right-column">
             <div className="hero-illustration-wrapper">
-              <img
-                src={heroImage}
-                alt="Nishchal Goyal Illustration"
-                className="hero-illustration-img"
-                decoding="async"
-                fetchPriority="high"
-              />
+              <div className="hero-parallax-layer" ref={parallaxRef}>
+                <div className="hero-float-layer">
+                  <img
+                    src={heroImage}
+                    alt="Nishchal Goyal Illustration"
+                    className="hero-illustration-img"
+                    decoding="async"
+                    fetchPriority="high"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>
